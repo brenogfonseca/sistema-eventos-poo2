@@ -51,6 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'token'  => $usuario['token'],
                     'expiraEm' => $usuario['expiraEm'],
                 ];
+                session_write_close();
                 header('Location: eventos.php');
                 exit;
             } else {

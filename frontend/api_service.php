@@ -97,8 +97,7 @@ function chamar_api(string $metodo, string $endpoint, ?array $dados = null, arra
     $respostaRaw  = curl_exec($ch);
     $statusHttp   = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $erroCurl     = curl_error($ch);
-    curl_close($ch);
-
+    
     // ── Trata falha de conexão (API offline, porta errada etc.) ─────────────
     if ($respostaRaw === false) {
         return [
@@ -167,7 +166,15 @@ function usuario_logado(): ?array
     iniciar_sessao();
     $usuario = $_SESSION['usuario'] ?? null;
     if (!$usuario || empty($usuario['token']) || empty($usuario['expiraEm'])) return null;
-    $expiraEm = strtotime($usuario['expiraEm']);
+    $expiraValor = $usuario['expiraEm'];
+    if (is_numeric($expiraValor)) {
+        $expiraEm = (int) $expiraValor;
+        if ($expiraEm > 9999999999) {
+            $expiraEm = (int) floor($expiraEm / 1000);
+        }
+    } else {
+        $expiraEm = strtotime((string) $expiraValor);
+    }
     if ($expiraEm === false || $expiraEm <= time()) {
         unset($_SESSION['usuario']);
         return null;
