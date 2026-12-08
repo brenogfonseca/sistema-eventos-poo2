@@ -40,8 +40,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $capacidade = (int)($_POST['capacidade'] ?? 0);
     $certificado = isset($_POST['certificado']);
     $frequenciaMinima = (int)($_POST['frequenciaMinima'] ?? 75);
-    $criterioFrequenciaCertificado = $_POST['criterioFrequenciaCertificado'] ?? 'PERCENTUAL';
-    $frequenciaMinimaMinutos = (int)round((float)($_POST['frequenciaMinimaHoras'] ?? 0) * 60);
+    $criterioFrequenciaCertificado = $_POST['criterioFrequenciaCertificado'] ?? '';
+    $frequenciaMinimaMinutos = $criterioFrequenciaCertificado === 'HORAS'
+        ? (int)round((float)($_POST['frequenciaMinimaHoras'] ?? 0) * 60) : 0;
     $modoCargaHorariaCertificado = $_POST['modoCargaHorariaCertificado'] ?? 'DINAMICA';
     $cargaHorariaFixaMinutos = (int)round((float)($_POST['cargaHorariaFixaHoras'] ?? 0) * 60);
     $inscricoesAbertas = ($_POST['inscricoesAbertas'] ?? '0') === '1';
@@ -53,6 +54,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // 2. Validação básica antes de chamar a API
     if (empty($titulo) || empty($dataInicio) || empty($dataFim)) {
         $erro = 'Título, data de início e data de fim são obrigatórios.';
+
+    } elseif ($certificado && !in_array($criterioFrequenciaCertificado, ['PERCENTUAL', 'HORAS'], true)) {
+        $erro = 'Selecione se a elegibilidade será por porcentagem ou por horas mínimas.';
+
+    } elseif ($certificado && $criterioFrequenciaCertificado === 'HORAS' && $frequenciaMinimaMinutos <= 0) {
+        $erro = 'Informe a quantidade mínima de horas presentes.';
 
     } elseif ($capacidade <= 0) {
         $erro = 'A capacidade deve ser um número maior que zero.';
@@ -72,7 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'capacidade'         => $capacidade,
             'certificado'        => $certificado,
             'frequenciaMinima'   => $frequenciaMinima,
-            'criterioFrequenciaCertificado' => $criterioFrequenciaCertificado,
+            'criterioFrequenciaCertificado' => $certificado && $criterioFrequenciaCertificado !== '' ? $criterioFrequenciaCertificado : 'PERCENTUAL',
             'frequenciaMinimaMinutos' => $frequenciaMinimaMinutos,
             'modoCargaHorariaCertificado' => $modoCargaHorariaCertificado,
             'cargaHorariaFixaMinutos' => $cargaHorariaFixaMinutos,
@@ -166,12 +173,14 @@ ob_start();
 
         <div class="form-grupo">
             <label><input type="checkbox" name="certificado" value="1" <?= isset($_POST['certificado']) ? 'checked' : '' ?>> Emitir certificado para este evento</label>
+            <div id="configuracaoCertificado" <?= isset($_POST['certificado']) ? '' : 'hidden' ?>>
             <label for="criterioFrequenciaCertificado">Critério de elegibilidade</label>
             <select id="criterioFrequenciaCertificado" name="criterioFrequenciaCertificado">
-                <option value="PERCENTUAL" <?= ($_POST['criterioFrequenciaCertificado'] ?? 'PERCENTUAL') === 'PERCENTUAL' ? 'selected' : '' ?>>Percentual da carga horária máxima do evento</option>
+                <option value="" disabled <?= ($_POST['criterioFrequenciaCertificado'] ?? '') === '' ? 'selected' : '' ?>>Selecione o critério</option>
+                <option value="PERCENTUAL" <?= ($_POST['criterioFrequenciaCertificado'] ?? '') === 'PERCENTUAL' ? 'selected' : '' ?>>Percentual da carga horária máxima do evento</option>
                 <option value="HORAS" <?= ($_POST['criterioFrequenciaCertificado'] ?? '') === 'HORAS' ? 'selected' : '' ?>>Quantidade mínima de horas presentes</option>
             </select>
-            <div class="form-grupo" id="campoPercentualElegibilidade">
+            <div class="form-grupo" id="campoPercentualElegibilidade" <?= ($_POST['criterioFrequenciaCertificado'] ?? '') === 'PERCENTUAL' ? '' : 'hidden' ?>>
                 <label for="frequenciaMinima">Porcentagem mínima de frequência</label>
                 <select id="frequenciaMinima" name="frequenciaMinima">
                     <?php foreach ([50, 75, 100] as $percentual): ?>
@@ -179,7 +188,7 @@ ob_start();
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="form-grupo" id="campoHorasElegibilidade">
+            <div class="form-grupo" id="campoHorasElegibilidade" <?= ($_POST['criterioFrequenciaCertificado'] ?? '') === 'HORAS' ? '' : 'hidden' ?>>
                 <label for="frequenciaMinimaHoras">Horas mínimas presentes</label>
                 <input type="number" id="frequenciaMinimaHoras" name="frequenciaMinimaHoras" min="0.25" step="0.25" value="<?= htmlspecialchars($_POST['frequenciaMinimaHoras'] ?? '') ?>">
             </div>
@@ -192,6 +201,7 @@ ob_start();
                 <label for="cargaHorariaFixaHoras">Carga horária fixa (horas)</label>
                 <input type="number" id="cargaHorariaFixaHoras" name="cargaHorariaFixaHoras" min="0.25" step="0.25" value="<?= htmlspecialchars($_POST['cargaHorariaFixaHoras'] ?? '') ?>">
             </div>
+            </div>
         </div>
 
         <script>
@@ -201,12 +211,16 @@ ob_start();
             const horas = document.getElementById('campoHorasElegibilidade');
             const modo = document.getElementById('modoCargaHorariaCertificado');
             const fixa = document.getElementById('campoCargaFixa');
+            const configuracao = document.getElementById('configuracaoCertificado');
             const certificado = document.querySelector('input[name="certificado"]');
             function atualizar() {
                 const usaPercentual = criterio.value === 'PERCENTUAL';
-                percentual.hidden = !usaPercentual || !certificado.checked;
-                horas.hidden = usaPercentual || !certificado.checked;
-                modo.closest('.form-grupo').hidden = !certificado.checked;
+                const usaHoras = criterio.value === 'HORAS';
+                configuracao.hidden = !certificado.checked;
+                criterio.required = certificado.checked;
+                percentual.hidden = !usaPercentual;
+                horas.hidden = !usaHoras;
+                horas.querySelector('input').required = usaHoras && certificado.checked;
                 fixa.hidden = modo.value !== 'FIXA' || !certificado.checked;
             }
             criterio.addEventListener('change', atualizar);
