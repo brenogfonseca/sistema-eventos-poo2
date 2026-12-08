@@ -1,4 +1,4 @@
--- Horários anteriores eram LocalDateTime e converte cada registro usando o fuso do evento.
+-- Horários anteriores eram LocalDateTime. Converte cada registro usando o fuso do evento.
 ALTER TABLE frequencias ADD COLUMN data_hora_instant TIMESTAMPTZ;
 
 UPDATE frequencias f
