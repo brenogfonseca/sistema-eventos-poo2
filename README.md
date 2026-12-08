@@ -67,6 +67,12 @@ mvn clean compile
 mvn exec:java
 ```
 
+O perfil padrão compila e executa somente a API, sem resolver dependências JavaFX. Para compilar e executar o cliente desktop, use o perfil `desktop`:
+
+```powershell
+mvn -Pdesktop javafx:run
+```
+
 A API fica em `http://localhost:8080`. Se as variáveis do administrador inicial forem configuradas, ele é criado somente quando ainda não existe uma conta `ADMINISTRADOR`. Usuários novos são cadastrados como `USUARIO` e podem criar seus próprios eventos.
 
 Para executar os testes unitários definidos em `src/test/java`:
@@ -91,7 +97,7 @@ Abra `http://127.0.0.1:3000`. O PHP conversa com a API pelo cURL. Por padrão a 
 Com a API e o PostgreSQL em execução, rode na raiz do projeto:
 
 ```powershell
-mvn javafx:run
+mvn -Pdesktop javafx:run
 ```
 
 O cliente JavaFX oferece login/cadastro, busca de eventos e programação, inscrição e seleção de atividades, exibição do QR único, leitor por imagem ou busca de nome/CPF, registro de frequência, correção de presença pelo organizador, vínculo de colaboradores, avaliações, gestão de programação, locais e exportação CSV. O endereço da API pode ser definido por `EVENTOS_API_URL` no ambiente ou no `.env`.

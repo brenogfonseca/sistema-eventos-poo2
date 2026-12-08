@@ -15,6 +15,8 @@
         <javalin.version>6.1.3</javalin.version>
         <postgresql.version>42.7.14</postgresql.version>
         <zxing.version>3.5.4</zxing.version>
+        <javafx.version>21.0.8</javafx.version>
+        <desktop.source.exclude>br/ueg/eventos/desktop/**</desktop.source.exclude>
     </properties>
 
     <dependencies>
@@ -65,13 +67,6 @@
             <version>${zxing.version}</version>
         </dependency>
 
-        <!-- Interface desktop independente que consome a mesma API REST. -->
-        <dependency>
-            <groupId>org.openjfx</groupId>
-            <artifactId>javafx-controls</artifactId>
-            <version>21.0.8</version>
-        </dependency>
-
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
@@ -89,6 +84,9 @@
                 <configuration>
                     <source>17</source>
                     <target>17</target>
+                    <excludes>
+                        <exclude>${desktop.source.exclude}</exclude>
+                    </excludes>
                 </configuration>
             </plugin>
             <plugin>
@@ -100,18 +98,39 @@
                 </configuration>
             </plugin>
             <plugin>
-                <groupId>org.openjfx</groupId>
-                <artifactId>javafx-maven-plugin</artifactId>
-                <version>0.0.8</version>
-                <configuration>
-                    <mainClass>br.ueg.eventos.desktop.DesktopApplication</mainClass>
-                </configuration>
-            </plugin>
-            <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.2.5</version>
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <id>desktop</id>
+            <properties>
+                <!-- No desktop, compile também as fontes JavaFX. -->
+                <desktop.source.exclude>__no_desktop_sources_to_exclude__</desktop.source.exclude>
+            </properties>
+            <dependencies>
+                <dependency>
+                    <groupId>org.openjfx</groupId>
+                    <artifactId>javafx-controls</artifactId>
+                    <version>${javafx.version}</version>
+                </dependency>
+            </dependencies>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.openjfx</groupId>
+                        <artifactId>javafx-maven-plugin</artifactId>
+                        <version>0.0.8</version>
+                        <configuration>
+                            <mainClass>br.ueg.eventos.desktop.DesktopApplication</mainClass>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
