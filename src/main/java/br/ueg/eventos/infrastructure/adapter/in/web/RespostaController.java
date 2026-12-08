@@ -11,6 +11,7 @@ import br.ueg.eventos.application.port.out.QuestionarioRepositoryPort;
 import br.ueg.eventos.domain.exception.AcessoNegadoException;
 import br.ueg.eventos.domain.exception.RegraNegocioException;
 import br.ueg.eventos.domain.model.Resposta;
+import br.ueg.eventos.domain.model.Questao;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
