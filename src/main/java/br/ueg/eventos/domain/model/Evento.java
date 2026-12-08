@@ -17,12 +17,14 @@ public class Evento {
     private boolean deletado;
     private boolean certificado;
     private int frequenciaMinima;
-    private String criterioFrequenciaCertificado = "PERCENTUAL";
+    private CriterioCertificado criterioFrequenciaCertificado = CriterioCertificado.PERCENTUAL;
     private int frequenciaMinimaMinutos;
-    private String modoCargaHorariaCertificado = "DINAMICA";
+    private ModoCargaHoraria modoCargaHorariaCertificado = ModoCargaHoraria.DINAMICA;
     private int cargaHorariaFixaMinutos;
-    private String modalidade;
-    private String status;
+    private ModalidadeEvento modalidade = ModalidadeEvento.PRESENCIAL;
+    private StatusEvento status = StatusEvento.RASCUNHO;
+    private ModoInscricaoEvento modoInscricao = ModoInscricaoEvento.ESCOLHA_ATIVIDADES;
+    private boolean controlaVagasEvento = true;
     private String fusoHorario;
     private java.time.LocalDateTime prazoCancelamento;
 
@@ -35,8 +37,6 @@ public class Evento {
         this.deletado = false;
         this.certificado = false;
         this.frequenciaMinima = 75; // Default 75%
-        this.modalidade = "PRESENCIAL";
-        this.status = "RASCUNHO";
         this.fusoHorario = "America/Sao_Paulo";
         this.prazoCancelamento = null;
         this.frequenciaMinimaMinutos = 0;
@@ -56,8 +56,7 @@ public class Evento {
         this.certificado = certificado;
         validarFrequenciaMinima(frequenciaMinima);
         this.frequenciaMinima = frequenciaMinima;
-        this.modalidade = "PRESENCIAL";
-        this.status = "PUBLICADO";
+        this.status = StatusEvento.PUBLICADO;
         this.fusoHorario = "America/Sao_Paulo";
     }
 
@@ -84,10 +83,24 @@ public class Evento {
                   String criterioFrequenciaCertificado, int frequenciaMinimaMinutos,
                   String modoCargaHorariaCertificado, int cargaHorariaFixaMinutos) {
         this(id, titulo, descricao, periodo, capacidadeMaxima, inscricoesAbertas, deletado, certificado,
+                frequenciaMinima, modalidade, status, fusoHorario, prazoCancelamento,
+                criterioFrequenciaCertificado, frequenciaMinimaMinutos,
+                modoCargaHorariaCertificado, cargaHorariaFixaMinutos, "ESCOLHA_ATIVIDADES", true);
+    }
+
+    public Evento(Long id, String titulo, String descricao, Periodo periodo, int capacidadeMaxima,
+                  boolean inscricoesAbertas, boolean deletado, boolean certificado, int frequenciaMinima,
+                  String modalidade, String status, String fusoHorario, java.time.LocalDateTime prazoCancelamento,
+                  String criterioFrequenciaCertificado, int frequenciaMinimaMinutos,
+                  String modoCargaHorariaCertificado, int cargaHorariaFixaMinutos,
+                  String modoInscricao, boolean controlaVagasEvento) {
+        this(id, titulo, descricao, periodo, capacidadeMaxima, inscricoesAbertas, deletado, certificado,
                 frequenciaMinima, modalidade, status, fusoHorario, prazoCancelamento);
-        configurarPoliticaCertificado(criterioFrequenciaCertificado, frequenciaMinima,
-                frequenciaMinimaMinutos, modoCargaHorariaCertificado, cargaHorariaFixaMinutos);
-        this.certificado = certificado;
+        configurarModoInscricao(modoInscricao, controlaVagasEvento);
+        if (certificado) {
+            configurarPoliticaCertificado(criterioFrequenciaCertificado, frequenciaMinima,
+                    frequenciaMinimaMinutos, modoCargaHorariaCertificado, cargaHorariaFixaMinutos);
+        }
     }
 
     // Regras de negócio protegidas nos "Setters" privados (ou públicos quando fizer sentido)
@@ -140,16 +153,14 @@ public class Evento {
     public void configurarPoliticaCertificado(String criterio, int minimoPercentual,
                                               int minimoMinutos, String modoCarga,
                                               int cargaFixaMinutos) {
-        String criterioNormalizado = criterio == null ? "" : criterio.trim().toUpperCase();
-        String modoNormalizado = modoCarga == null ? "" : modoCarga.trim().toUpperCase();
-        if (!java.util.Set.of("PERCENTUAL", "HORAS").contains(criterioNormalizado))
-            throw new RegraNegocioException("O critério do certificado deve ser PERCENTUAL ou HORAS.");
-        if (!java.util.Set.of("FIXA", "DINAMICA").contains(modoNormalizado))
-            throw new RegraNegocioException("A carga horária do certificado deve ser FIXA ou DINAMICA.");
+        CriterioCertificado criterioNormalizado = converterEnum(CriterioCertificado.class, criterio,
+                "O critério do certificado deve ser PERCENTUAL ou HORAS.");
+        ModoCargaHoraria modoNormalizado = converterEnum(ModoCargaHoraria.class, modoCarga,
+                "A carga horária do certificado deve ser FIXA ou DINAMICA.");
         validarFrequenciaMinima(minimoPercentual);
-        if ("HORAS".equals(criterioNormalizado) && minimoMinutos <= 0)
+        if (criterioNormalizado == CriterioCertificado.HORAS && minimoMinutos <= 0)
             throw new RegraNegocioException("Informe a quantidade mínima de horas de presença.");
-        if ("FIXA".equals(modoNormalizado) && cargaFixaMinutos <= 0)
+        if (modoNormalizado == ModoCargaHoraria.FIXA && cargaFixaMinutos <= 0)
             throw new RegraNegocioException("Informe a carga horária fixa do certificado.");
         if (minimoMinutos < 0 || cargaFixaMinutos < 0)
             throw new RegraNegocioException("As cargas horárias não podem ser negativas.");
@@ -166,16 +177,12 @@ public class Evento {
     }
 
     public void configurarPublicacao(String modalidade, String status, String fusoHorario) {
-        String modalidadeNormalizada = modalidade == null || modalidade.isBlank()
-                ? "PRESENCIAL" : modalidade.trim().toUpperCase();
-        String statusNormalizado = status == null || status.isBlank()
-                ? "RASCUNHO" : status.trim().toUpperCase();
-        if (!java.util.Set.of("PRESENCIAL", "ONLINE", "HIBRIDO").contains(modalidadeNormalizada)) {
-            throw new RegraNegocioException("Modalidade deve ser PRESENCIAL, ONLINE ou HIBRIDO.");
-        }
-        if (!java.util.Set.of("RASCUNHO", "PUBLICADO", "CANCELADO", "ENCERRADO").contains(statusNormalizado)) {
-            throw new RegraNegocioException("Estado deve ser RASCUNHO, PUBLICADO, CANCELADO ou ENCERRADO.");
-        }
+        ModalidadeEvento modalidadeNormalizada = converterEnumOuPadrao(
+                ModalidadeEvento.class, modalidade, ModalidadeEvento.PRESENCIAL,
+                "Modalidade deve ser PRESENCIAL, ONLINE ou HIBRIDO.");
+        StatusEvento statusNormalizado = converterEnumOuPadrao(
+                StatusEvento.class, status, StatusEvento.RASCUNHO,
+                "Estado deve ser RASCUNHO, PUBLICADO, CANCELADO ou ENCERRADO.");
         if (fusoHorario == null || fusoHorario.isBlank()) {
             throw new RegraNegocioException("O fuso horário do evento é obrigatório.");
         }
@@ -187,9 +194,31 @@ public class Evento {
         this.modalidade = modalidadeNormalizada;
         this.status = statusNormalizado;
         this.fusoHorario = fusoHorario.trim();
-        if (!"PUBLICADO".equals(statusNormalizado)) {
+        if (statusNormalizado != StatusEvento.PUBLICADO) {
             fecharInscricoes();
         }
+    }
+
+    public void configurarModoInscricao(String modo, boolean controlaVagas) {
+        this.modoInscricao = converterEnumOuPadrao(ModoInscricaoEvento.class, modo,
+                ModoInscricaoEvento.ESCOLHA_ATIVIDADES,
+                "Modo de inscrição deve ser ESCOLHA_ATIVIDADES ou APENAS_EVENTO.");
+        this.controlaVagasEvento = controlaVagas;
+    }
+
+    public void publicar() { this.status = StatusEvento.PUBLICADO; }
+    public void encerrar() { this.status = StatusEvento.ENCERRADO; fecharInscricoes(); }
+    public void cancelar() { this.status = StatusEvento.CANCELADO; fecharInscricoes(); }
+
+    public boolean podeReceberInscricoes(java.time.LocalDateTime agoraFuso) {
+        return agoraFuso != null && !deletado && status == StatusEvento.PUBLICADO
+                && inscricoesAbertas && agoraFuso.isBefore(periodo.getInicio());
+    }
+
+    public boolean permiteCancelamentoInscricao(java.time.LocalDateTime agoraFuso) {
+        if (agoraFuso == null || deletado || status != StatusEvento.PUBLICADO) return false;
+        return prazoCancelamento != null ? !agoraFuso.isAfter(prazoCancelamento)
+                : agoraFuso.isBefore(periodo.getInicio());
     }
 
     public void configurarPrazoCancelamento(java.time.LocalDateTime prazo) {
@@ -221,10 +250,18 @@ public class Evento {
      * de aplicação (AlterarEventoService).
      */
     public void atualizarDados(String titulo, String descricao, Periodo periodo, int capacidadeMaxima) {
-        setTitulo(titulo);
-        setDescricao(descricao);
-        setPeriodo(periodo);
-        setCapacidadeMaxima(capacidadeMaxima);
+        if (titulo == null || titulo.trim().isEmpty())
+            throw new RegraNegocioException("O título do evento é obrigatório.");
+        if (periodo == null)
+            throw new RegraNegocioException("O evento deve possuir um período de realização.");
+        if (capacidadeMaxima <= 0)
+            throw new RegraNegocioException("A capacidade máxima deve ser maior que zero.");
+        if (prazoCancelamento != null && prazoCancelamento.isAfter(periodo.getInicio()))
+            throw new RegraNegocioException("O novo início do evento é anterior ao prazo de cancelamento configurado.");
+        this.titulo = titulo.trim();
+        this.descricao = descricao;
+        this.periodo = periodo;
+        this.capacidadeMaxima = capacidadeMaxima;
     }
 
     /**
@@ -277,18 +314,39 @@ public class Evento {
         return frequenciaMinima;
     }
 
-    public String getCriterioFrequenciaCertificado() { return criterioFrequenciaCertificado; }
+    public String getCriterioFrequenciaCertificado() { return criterioFrequenciaCertificado.name(); }
     public int getFrequenciaMinimaMinutos() { return frequenciaMinimaMinutos; }
-    public String getModoCargaHorariaCertificado() { return modoCargaHorariaCertificado; }
+    public String getModoCargaHorariaCertificado() { return modoCargaHorariaCertificado.name(); }
     public int getCargaHorariaFixaMinutos() { return cargaHorariaFixaMinutos; }
 
-    public String getModalidade() { return modalidade; }
+    public String getModalidade() { return modalidade.name(); }
 
-    public String getStatus() { return status; }
+    public String getStatus() { return status.name(); }
+
+    public ModoInscricaoEvento getModoInscricao() { return modoInscricao; }
+    public boolean isControlaVagasEvento() { return controlaVagasEvento; }
 
     public String getFusoHorario() { return fusoHorario; }
 
     public java.time.LocalDateTime getPrazoCancelamento() { return prazoCancelamento; }
 
-    public boolean isPublicado() { return "PUBLICADO".equals(status); }
+    public boolean isPublicado() { return status == StatusEvento.PUBLICADO; }
+
+    public boolean podeConsultarPublicamente() {
+        return !deletado && (status == StatusEvento.PUBLICADO || status == StatusEvento.ENCERRADO);
+    }
+
+    private static <E extends Enum<E>> E converterEnum(Class<E> tipo, String valor, String mensagem) {
+        try {
+            return Enum.valueOf(tipo, valor == null ? "" : valor.trim().toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new RegraNegocioException(mensagem);
+        }
+    }
+
+    private static <E extends Enum<E>> E converterEnumOuPadrao(Class<E> tipo, String valor,
+                                                                 E padrao, String mensagem) {
+        if (valor == null || valor.isBlank()) return padrao;
+        return converterEnum(tipo, valor, mensagem);
+    }
 }

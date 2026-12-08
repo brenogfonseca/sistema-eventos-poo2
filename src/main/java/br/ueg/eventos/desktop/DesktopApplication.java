@@ -11,6 +11,7 @@ import com.google.zxing.MultiFormatReader;
 import com.google.zxing.client.j2se.BufferedImageLuminanceSource;
 import com.google.zxing.common.HybridBinarizer;
 import javafx.application.Application;
+import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
@@ -28,11 +29,16 @@ import java.io.File;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /** Standalone JavaFX client. Every operation uses the same REST API and PostgreSQL database as the web client. */
 public final class DesktopApplication extends Application {
@@ -122,14 +128,17 @@ public final class DesktopApplication extends Application {
         localSelectors.clear();
         TabPane tabs = new TabPane();
         tabs.getTabs().setAll(
+                tab("Meu perfil", perfilTab()),
                 tab("Eventos e programação", eventosTab()),
                 tab("Minhas inscrições e QR", inscricoesTab()),
                 tab("Leitor e frequência", leitorTab()),
                 tab("Corrigir presenças", presencasDesktopTab()),
                 tab("Avaliações", avaliacoesTab()),
                 tab("Relatórios", relatoriosTab()),
+                tab("Verificar certificado", verificarCertificadoTab()),
                 tab("Criar evento ou atividade", gestaoTab())
         );
+        if ("ADMINISTRADOR".equals(session.perfil())) tabs.getTabs().add(tab("Usuários", usuariosAdminTab()));
         Label identidade = new Label("Conectado: " + session.nome() + " (" + session.perfil() + ")");
         Button sair = new Button("Sair");
         sair.setOnAction(e -> { session = null; showLogin(); });
@@ -141,6 +150,124 @@ public final class DesktopApplication extends Application {
         stage.setTitle("Gestão de Eventos — " + session.nome());
         stage.setScene(new Scene(root, 1120, 760));
         refreshData();
+    }
+
+    private Node perfilTab() {
+        TextField nome = new TextField();
+        TextField email = new TextField();
+        TextField cpf = new TextField();
+        cpf.setPromptText("CPF (opcional)");
+        PasswordField novaSenha = new PasswordField();
+        novaSenha.setPromptText("Nova senha forte");
+        Label status = new Label("Consulte seus dados para começar.");
+        Button carregar = new Button("Carregar perfil");
+        Button salvarDados = new Button("Salvar dados pessoais");
+        Button salvarSenha = new Button("Alterar senha");
+        carregar.setOnAction(e -> executar(status, () -> {
+            JsonNode usuario = api.get("/usuarios/" + session.id(), session);
+            nome.setText(usuario.path("nome").asText());
+            email.setText(usuario.path("email").asText());
+            cpf.clear();
+            status.setText("Perfil carregado. CPF atual: " + usuario.path("cpfMascarado").asText("não cadastrado"));
+        }));
+        salvarDados.setOnAction(e -> executar(status, () -> {
+            Map<String, Object> dados = new HashMap<>();
+            dados.put("novoNome", nome.getText().trim());
+            dados.put("novoEmail", email.getText().trim());
+            dados.put("novoCpf", cpf.getText().trim());
+            JsonNode atualizado = api.put("/usuarios/" + session.id() + "/dados", dados, session);
+            session = new Session(session.id(), atualizado.path("nome").asText(),
+                    atualizado.path("email").asText(), session.perfil(), session.token(), session.expiraEm());
+            status.setText("Dados pessoais atualizados. CPF: "
+                    + atualizado.path("cpfMascarado").asText("não cadastrado"));
+        }));
+        salvarSenha.setOnAction(e -> {
+            if (novaSenha.getText().isBlank()) { status.setText("Informe a nova senha."); return; }
+            executar(status, () -> {
+                api.patch("/usuarios/" + session.id() + "/senha",
+                        Map.of("novaSenha", novaSenha.getText()), session);
+                novaSenha.clear();
+                status.setText("Senha alterada.");
+            });
+        });
+        carregar.fire();
+        VBox content = new VBox(10, new Label("Seus dados"), nome, email, cpf,
+                new HBox(8, carregar, salvarDados), new Separator(), novaSenha, salvarSenha, status);
+        content.setPadding(new Insets(18));
+        content.setMaxWidth(760);
+        return new ScrollPane(content);
+    }
+
+    private Node usuariosAdminTab() {
+        ListView<UserRow> usuarios = new ListView<>();
+        usuarios.setPrefHeight(360);
+        ComboBox<String> perfil = new ComboBox<>(FXCollections.observableArrayList("USUARIO", "ADMINISTRADOR"));
+        Label status = new Label("Somente administradores podem alterar perfis ou remover contas.");
+        Button carregar = new Button("Atualizar usuários");
+        Button salvarPerfil = new Button("Salvar perfil");
+        Button excluir = new Button("Excluir conta");
+        carregar.setOnAction(e -> executar(status, () -> {
+            JsonNode resposta = api.get("/usuarios", session);
+            List<UserRow> itens = new ArrayList<>();
+            resposta.forEach(item -> itens.add(new UserRow(item)));
+            usuarios.setItems(FXCollections.observableArrayList(itens));
+            status.setText(itens.size() + " usuário(s) cadastrados.");
+        }));
+        usuarios.getSelectionModel().selectedItemProperty().addListener((obs, antes, atual) -> {
+            if (atual != null) perfil.setValue(atual.data().path("perfil").asText("USUARIO"));
+        });
+        salvarPerfil.setOnAction(e -> {
+            UserRow selecionado = usuarios.getSelectionModel().getSelectedItem();
+            if (selecionado == null || perfil.getValue() == null) {
+                status.setText("Selecione um usuário e um perfil."); return;
+            }
+            executar(status, () -> {
+                api.patch("/usuarios/" + selecionado.id() + "/perfil",
+                        Map.of("novoPerfil", perfil.getValue()), session);
+                carregar.fire();
+                status.setText("Perfil atualizado.");
+            });
+        });
+        excluir.setOnAction(e -> {
+            UserRow selecionado = usuarios.getSelectionModel().getSelectedItem();
+            if (selecionado == null) { status.setText("Selecione um usuário."); return; }
+            Alert confirmacao = new Alert(Alert.AlertType.CONFIRMATION,
+                    "Excluir a conta de " + selecionado.nome() + "?", ButtonType.CANCEL, ButtonType.OK);
+            confirmacao.showAndWait().filter(b -> b == ButtonType.OK).ifPresent(b -> executar(status, () -> {
+                api.delete("/usuarios/" + selecionado.id(), session);
+                carregar.fire();
+                status.setText("Conta excluída.");
+            }));
+        });
+        carregar.fire();
+        VBox content = new VBox(10, usuarios, new HBox(8, perfil, salvarPerfil, excluir), carregar, status);
+        content.setPadding(new Insets(16));
+        return content;
+    }
+
+    private Node verificarCertificadoTab() {
+        TextField codigo = new TextField();
+        codigo.setPromptText("Código impresso no certificado");
+        TextArea resultado = new TextArea();
+        resultado.setEditable(false);
+        resultado.setWrapText(true);
+        Label status = new Label("A verificação consulta o registro público do certificado.");
+        Button verificar = new Button("Verificar código");
+        verificar.setOnAction(e -> {
+            if (codigo.getText().isBlank()) { status.setText("Informe o código de verificação."); return; }
+            executar(status, () -> {
+                String caminho = "/certificados/verificar/" + URLEncoder.encode(
+                        codigo.getText().trim(), StandardCharsets.UTF_8);
+                JsonNode resposta = api.get(caminho, null);
+                resultado.setText(json.writerWithDefaultPrettyPrinter().writeValueAsString(resposta));
+                status.setText("Certificado válido: " + resposta.path("titular").asText()
+                        + " · " + resposta.path("evento").asText());
+            });
+        });
+        VBox content = new VBox(12, new Label("Verificar autenticidade do certificado"), codigo, verificar, status, resultado);
+        content.setPadding(new Insets(18));
+        VBox.setVgrow(resultado, Priority.ALWAYS);
+        return content;
     }
 
     private Tab tab(String titulo, Node conteudo) {
@@ -161,16 +288,28 @@ public final class DesktopApplication extends Application {
         VBox atividadesBox = new VBox(8);
         ScrollPane atividadesScroll = new ScrollPane(atividadesBox);
         atividadesScroll.setFitToWidth(true);
+        TextField filtroData = new TextField(); filtroData.setPromptText("Data AAAA-MM-DD");
+        TextField filtroHora = new TextField(); filtroHora.setPromptText("A partir de HH:mm");
+        TextField filtroTrilha = new TextField(); filtroTrilha.setPromptText("Trilha");
+        TextField filtroTipo = new TextField(); filtroTipo.setPromptText("Tipo");
+        TextField filtroCategoria = new TextField(); filtroCategoria.setPromptText("Categoria");
+        TextField filtroLocal = new TextField(); filtroLocal.setPromptText("Local");
+        ComboBox<String> agrupamento = new ComboBox<>(FXCollections.observableArrayList("Sem agrupamento", "Trilha", "Categoria", "Local"));
+        agrupamento.getSelectionModel().selectFirst();
+        FlowPane filtros = new FlowPane(8, 8, filtroData, filtroHora, filtroTrilha, filtroTipo,
+                filtroCategoria, filtroLocal, agrupamento);
         Label status = new Label();
         Button atualizar = new Button("Atualizar eventos");
         Button inscrever = new Button("Inscrever-se no evento");
         Button carregar = new Button("Carregar atividades");
         Button salvar = new Button("Salvar minha agenda");
         HBox acoes = new HBox(8, atualizar, inscrever, carregar, salvar);
-        detalhes.getChildren().addAll(titulo, descricao, acoes, status, atividadesScroll);
+        detalhes.getChildren().addAll(titulo, descricao, acoes, filtros, status, atividadesScroll);
         VBox.setVgrow(atividadesScroll, Priority.ALWAYS);
         EventRow[] selecionado = {null};
         Map<Long, CheckBox> checks = new HashMap<>();
+        Map<Long, JsonNode> dadosAtividades = new HashMap<>();
+        Set<Long> atividadesEscolhidas = new HashSet<>();
 
         atualizar.setOnAction(e -> executar(status, () -> preencherEventos(lista)));
         lista.setCellFactory(view -> new ListCell<>() {
@@ -186,7 +325,13 @@ public final class DesktopApplication extends Application {
             descricao.setText(atual.data.path("descricao").asText(""));
             atividadesBox.getChildren().clear();
             checks.clear();
-            status.setText("Clique em Carregar atividades. Horários conflitantes são rejeitados pela API.");
+            dadosAtividades.clear();
+            atividadesEscolhidas.clear();
+            boolean apenasEvento = "APENAS_EVENTO".equals(atual.data().path("modoInscricao").asText());
+            salvar.setDisable(apenasEvento);
+            status.setText(apenasEvento
+                    ? "Este evento usa inscrição geral; a presença será vinculada à atividade no check-in."
+                    : "Clique em Carregar atividades. Atividades simultâneas não podem ser selecionadas juntas.");
         });
         inscrever.setOnAction(e -> {
             EventRow event = selecionado[0];
@@ -194,13 +339,23 @@ public final class DesktopApplication extends Application {
             executar(status, () -> {
                 api.post("/inscricoes/evento", Map.of("idEvento", event.id()), session);
                 carregarInscricoes();
-                status.setText("Inscrição no evento concluída. Agora carregue e selecione as atividades.");
+                status.setText("APENAS_EVENTO".equals(event.data().path("modoInscricao").asText())
+                        ? "Inscrição geral concluída. A atividade será vinculada quando sua presença for registrada."
+                        : "Inscrição no evento concluída. Agora carregue e selecione as atividades.");
             });
         });
         carregar.setOnAction(e -> {
             EventRow event = selecionado[0];
             if (event == null) { status.setText("Selecione um evento."); return; }
-            executar(status, () -> carregarAtividades(event, atividadesBox, checks, status));
+            Map<String, String> filtrosAtivos = new HashMap<>();
+            filtrosAtivos.put("data", filtroData.getText());
+            filtrosAtivos.put("horaInicio", filtroHora.getText());
+            filtrosAtivos.put("trilha", filtroTrilha.getText());
+            filtrosAtivos.put("tipo", filtroTipo.getText());
+            filtrosAtivos.put("categoria", filtroCategoria.getText());
+            filtrosAtivos.put("local", filtroLocal.getText());
+            executar(status, () -> carregarAtividades(event, atividadesBox, checks, dadosAtividades, atividadesEscolhidas,
+                    status, filtrosAtivos, agrupamento.getValue()));
         });
         salvar.setOnAction(e -> {
             EventRow event = selecionado[0];
@@ -211,10 +366,8 @@ public final class DesktopApplication extends Application {
                 return;
             }
             executar(status, () -> {
-                List<Long> escolhidas = checks.entrySet().stream().filter(entry -> entry.getValue().isSelected())
-                        .map(Map.Entry::getKey).toList();
                 api.put("/inscricoes/evento/" + registration.id() + "/atividades",
-                        Map.of("idsAtividades", escolhidas), session);
+                        Map.of("idsAtividades", List.copyOf(atividadesEscolhidas)), session);
                 status.setText("Agenda salva. A API valida conflitos de horário e capacidade.");
                 carregarInscricoes();
             });
@@ -226,35 +379,113 @@ public final class DesktopApplication extends Application {
         return content;
     }
 
-    private void carregarAtividades(EventRow event, VBox box, Map<Long, CheckBox> checks, Label status) throws Exception {
-        JsonNode resposta = api.get("/atividades/evento/" + event.id(), session);
+    private void carregarAtividades(EventRow event, VBox box, Map<Long, CheckBox> checks,
+            Map<Long, JsonNode> dadosAtividades, Set<Long> atividadesEscolhidas, Label status,
+            Map<String, String> filtros, String agruparPor) throws Exception {
+        StringBuilder caminho = new StringBuilder("/atividades/evento/").append(event.id());
+        filtros.forEach((nome, valor) -> {
+            if (valor != null && !valor.isBlank()) caminho.append(caminho.indexOf("?") < 0 ? "?" : "&")
+                    .append(nome).append("=").append(URLEncoder.encode(valor.trim(), StandardCharsets.UTF_8));
+        });
+        JsonNode resposta = api.get(caminho.toString(), session);
         box.getChildren().clear();
         checks.clear();
+        dadosAtividades.clear();
         RegistrationRow registration = registrationForEvent(event.id());
-        Map<Long, Boolean> escolhidas = new HashMap<>();
+        atividadesEscolhidas.clear();
         if (registration != null && !registration.cancelada()) {
             JsonNode atual = api.get("/inscricoes/evento/" + registration.id() + "/atividades", session);
-            atual.forEach(item -> { if (!item.path("cancelada").asBoolean()) escolhidas.put(item.path("idAtividade").asLong(), true); });
+            atual.forEach(item -> { if (!item.path("cancelada").asBoolean()) atividadesEscolhidas.add(item.path("idAtividade").asLong()); });
         }
-        resposta.forEach(atividade -> {
+        List<JsonNode> atividades = new ArrayList<>();
+        resposta.forEach(atividades::add);
+        boolean apenasEvento = "APENAS_EVENTO".equals(event.data().path("modoInscricao").asText());
+        String chaveGrupoAnterior = null;
+        String propriedadeGrupo = switch (agruparPor == null ? "" : agruparPor) {
+            case "Trilha" -> "trilha";
+            case "Categoria" -> "categoria";
+            case "Local" -> "local";
+            default -> "";
+        };
+        atividades.sort(java.util.Comparator
+                .comparing((JsonNode a) -> propriedadeGrupo.isEmpty() ? "" : valorGrupo(a, propriedadeGrupo),
+                        String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(a -> a.path("data").asText(""))
+                .thenComparing(a -> a.path("horaInicio").asText("")));
+        for (JsonNode atividade : atividades) {
+            if (!propriedadeGrupo.isEmpty()) {
+                String chaveGrupo = valorGrupo(atividade, propriedadeGrupo);
+                if (!chaveGrupo.equals(chaveGrupoAnterior)) {
+                    Label grupo = new Label((agruparPor == null ? "" : agruparPor) + ": "
+                            + (chaveGrupo.isBlank() ? "Sem " + agruparPor.toLowerCase() : chaveGrupo));
+                    grupo.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-padding: 12 0 2 0;");
+                    box.getChildren().add(grupo);
+                    chaveGrupoAnterior = chaveGrupo;
+                }
+            }
             long id = atividade.path("id").asLong();
+            dadosAtividades.put(id, atividade);
             String hora = atividade.path("data").asText("") + "  " + atividade.path("horaInicio").asText("")
                     + "–" + atividade.path("horaFim").asText("");
             String local = atividade.path("local").path("nome").asText(atividade.path("localNome").asText(""));
             CheckBox check = new CheckBox(atividade.path("nome").asText("Atividade") + " — " + hora
                     + (local.isBlank() ? "" : " — " + local));
-            check.setSelected(escolhidas.containsKey(id));
-            check.setDisable(registration == null || registration.cancelada()
+            check.setSelected(atividadesEscolhidas.contains(id));
+            check.setDisable(apenasEvento || registration == null || registration.cancelada()
                     || (atividade.path("controlaVagas").asBoolean() && atividade.path("vagas").asInt() <= 0 && !check.isSelected()));
             checks.put(id, check);
-            Label desc = new Label(atividade.path("descricao").asText(""));
+            check.selectedProperty().addListener((obs, antes, marcado) -> {
+                if (!marcado) { atividadesEscolhidas.remove(id); return; }
+                atividadesEscolhidas.add(id);
+                boolean conflito = checks.entrySet().stream().anyMatch(entry -> entry.getKey() != id
+                        && entry.getValue().isSelected()
+                        && horariosSobrepoem(atividade, dadosAtividades.get(entry.getKey())));
+                if (conflito) {
+                    atividadesEscolhidas.remove(id);
+                    check.setSelected(false);
+                    status.setText("Aviso: você já selecionou uma atividade que ocorre nesse período.");
+                }
+            });
+            String detalhesAtividade = atividade.path("descricao").asText("")
+                    + " · Tipo: " + atividade.path("tipo").asText("—")
+                    + " · Categoria: " + atividade.path("categoria").asText("—")
+                    + " · Vagas restantes: " + (atividade.path("controlaVagas").asBoolean()
+                            ? atividade.path("vagas").asInt() : "ilimitadas");
+            Label desc = new Label(detalhesAtividade);
             desc.setWrapText(true);
             VBox row = new VBox(2, check, desc);
             row.setPadding(new Insets(7));
             row.setStyle("-fx-border-color: #dddddd; -fx-border-radius: 4;");
             box.getChildren().add(row);
-        });
-        status.setText(resposta.size() + " atividade(s). Escolha as opções e salve sua agenda.");
+        }
+        status.setText(atividades.size() + " atividade(s). " + (apenasEvento
+                ? "A inscrição geral não exige selecionar atividades."
+                : "Escolha as opções e salve sua agenda."));
+    }
+
+    private String valorGrupo(JsonNode atividade, String propriedade) {
+        return switch (propriedade) {
+            case "trilha" -> atividade.path("trilha").path("nome").asText("");
+            case "local" -> atividade.path("local").path("nome").asText(atividade.path("localNome").asText(""));
+            default -> atividade.path(propriedade).asText("");
+        };
+    }
+
+    private boolean horariosSobrepoem(JsonNode primeira, JsonNode segunda) {
+        if (segunda == null) return false;
+        LocalDate dataA = LocalDate.parse(primeira.path("data").asText());
+        LocalDate dataB = LocalDate.parse(segunda.path("data").asText());
+        LocalTime inicioA = LocalTime.parse(primeira.path("horaInicio").asText());
+        LocalTime fimA = LocalTime.parse(primeira.path("horaFim").asText());
+        LocalTime inicioB = LocalTime.parse(segunda.path("horaInicio").asText());
+        LocalTime fimB = LocalTime.parse(segunda.path("horaFim").asText());
+        LocalDateTime inicioAjustado = dataA.atTime(inicioA);
+        LocalDateTime fimAjustado = dataA.atTime(fimA);
+        LocalDateTime inicioBAjustado = dataB.atTime(inicioB);
+        LocalDateTime fimBAjustado = dataB.atTime(fimB);
+        if (fimA.isBefore(inicioA)) fimAjustado = fimAjustado.plusDays(1);
+        if (fimB.isBefore(inicioB)) fimBAjustado = fimBAjustado.plusDays(1);
+        return inicioAjustado.isBefore(fimBAjustado) && inicioBAjustado.isBefore(fimAjustado);
     }
 
     private Node inscricoesTab() {
@@ -272,6 +503,8 @@ public final class DesktopApplication extends Application {
         Button gerarQr = new Button("Exibir QR do evento");
         Button cancelar = new Button("Cancelar inscrição");
         Button certificado = new Button("Baixar certificado PDF");
+        Button enviarCertificadoEmail = new Button("Enviar certificado por e-mail");
+        enviarCertificadoEmail.setDisable(true);
         atualizar.setOnAction(e -> executar(status, () -> carregarInscricoes(lista)));
         gerarQr.setOnAction(e -> {
             RegistrationRow item = lista.getValue();
@@ -291,13 +524,17 @@ public final class DesktopApplication extends Application {
                 double cargaCertificado = frequencia.path("cargaHorariaCertificadoMinutos").asDouble() / 60.0;
                 String modoCarga = "FIXA".equals(frequencia.path("modoCargaHoraria").asText("DINAMICA"))
                         ? "fixa" : "dinâmica";
+                boolean elegivel = frequencia.path("elegivel").asBoolean();
+                String statusEvento = events.stream().filter(ev -> ev.id() == item.idEvento())
+                        .map(ev -> ev.data().path("status").asText("")).findFirst().orElse("");
+                enviarCertificadoEmail.setDisable(!elegivel || !"ENCERRADO".equals(statusEvento));
                 detalhes.setText("Evento #" + item.idEvento()
                         + " · Presença: " + String.format("%.2f h / %.2f h", horasPresentes, horasTotais)
                         + " (" + frequencia.path("percentualFrequencia").asText("0") + "%)"
                         + " · mínimo: " + minimo
                         + " · certificado: " + String.format("%.2f h", cargaCertificado) + " (" + modoCarga + ")"
-                        + " · " + (frequencia.path("elegivel").asBoolean()
-                                ? "elegível ao certificado" : "não elegível ainda"));
+                        + " · " + (elegivel ? "elegível ao certificado"
+                                : "não elegível: " + frequencia.path("motivoInelegibilidade").asText("frequência mínima ainda não atingida")));
                 status.setText("Este QR identifica sua inscrição no evento e pode ser usado nas atividades selecionadas.");
             });
         });
@@ -327,7 +564,16 @@ public final class DesktopApplication extends Application {
                 status.setText("Certificado salvo em " + destino.getAbsolutePath());
             });
         });
-        HBox botoes = new HBox(8, atualizar, gerarQr, cancelar, certificado);
+        enviarCertificadoEmail.setOnAction(e -> {
+            RegistrationRow item = lista.getValue();
+            if (item == null) { status.setText("Selecione uma inscrição."); return; }
+            executar(status, () -> {
+                JsonNode resposta = api.post("/inscricoes/evento/" + item.id()
+                        + "/certificado/enviar-email", null, session);
+                status.setText(resposta.path("mensagem").asText("Solicitação de envio processada."));
+            });
+        });
+        HBox botoes = new HBox(8, atualizar, gerarQr, cancelar, certificado, enviarCertificadoEmail);
         VBox content = new VBox(12, lista, botoes, status, qr, detalhes);
         content.setPadding(new Insets(16));
         content.setAlignment(javafx.geometry.Pos.TOP_CENTER);
@@ -446,6 +692,10 @@ public final class DesktopApplication extends Application {
         eventSelectors.add(evento);
         ComboBox<ActivityRow> atividade = new ComboBox<>();
         ComboBox<AttendanceRow> participante = new ComboBox<>();
+        TextArea historico = new TextArea("Selecione um participante para consultar as marcações.");
+        historico.setEditable(false);
+        historico.setWrapText(true);
+        historico.setPrefRowCount(7);
         Label status = new Label("Esta tela é exclusiva para organizadores; a API também valida essa permissão.");
         Button carregarAtividades = new Button("Carregar atividades");
         Button carregarLista = new Button("Carregar participantes");
@@ -474,6 +724,26 @@ public final class DesktopApplication extends Application {
                 status.setText(itens.size() + " participante(s). Cada alteração gera uma correção auditada.");
             });
         });
+        participante.getSelectionModel().selectedItemProperty().addListener((obs, anterior, atual) -> {
+            if (atual == null) {
+                historico.setText("Selecione um participante para consultar as marcações.");
+                return;
+            }
+            JsonNode marcacoes = atual.data().path("historico");
+            if (!marcacoes.isArray() || marcacoes.isEmpty()) {
+                historico.setText("Nenhuma marcação registrada para este participante.");
+                return;
+            }
+            StringBuilder texto = new StringBuilder();
+            marcacoes.forEach(marcacao -> texto.append(marcacao.path("dataHora").asText("Horário indisponível"))
+                    .append(" · ").append(marcacao.path("presente").asBoolean() ? "presente" : "ausente")
+                    .append(" · ").append(marcacao.path("tipo").asText(""))
+                    .append(" · origem ").append(marcacao.path("origem").asText("não informada"))
+                    .append(" · responsável ").append(marcacao.path("idResponsavel").isMissingNode()
+                            || marcacao.path("idResponsavel").isNull() ? "sistema" : "#" + marcacao.path("idResponsavel").asText())
+                    .append(System.lineSeparator()));
+            historico.setText(texto.toString());
+        });
         alternar.setOnAction(e -> {
             ActivityRow selecionada = atividade.getValue();
             AttendanceRow pessoa = participante.getValue();
@@ -486,7 +756,7 @@ public final class DesktopApplication extends Application {
             });
         });
         VBox content = new VBox(12, evento, carregarAtividades, atividade, carregarLista, participante,
-                alternar, status);
+                new Label("Histórico auditável (horário local do evento)"), historico, alternar, status);
         content.setPadding(new Insets(18));
         return content;
     }
@@ -499,6 +769,7 @@ public final class DesktopApplication extends Application {
         titulo.setPromptText("Título do questionário");
         CheckBox anonimo = new CheckBox("Ocultar respondentes nos relatórios");
         CheckBox publicado = new CheckBox("Publicar para participantes com frequência validada");
+        CheckBox permiteEdicao = new CheckBox("Permitir que participantes alterem a resposta enviada");
         TextField enunciado = new TextField();
         enunciado.setPromptText("Enunciado da questão");
         ComboBox<String> tipoQuestao = new ComboBox<>(FXCollections.observableArrayList(
@@ -511,12 +782,18 @@ public final class DesktopApplication extends Application {
         TextField escalaMaxima = new TextField("5");
         VBox questoes = new VBox(12);
         VBox gestao = new VBox(9);
+        TextArea resultadosConsolidados = new TextArea("Os resultados consolidados aparecem aqui para o organizador.");
+        resultadosConsolidados.setEditable(false);
+        resultadosConsolidados.setWrapText(true);
+        resultadosConsolidados.setPrefRowCount(10);
         Label status = new Label("Participantes respondem depois que o organizador publica as questões.");
         Button carregarAtividades = new Button("Carregar atividades");
         Button abrir = new Button("Abrir avaliação");
         Button criar = new Button("Criar questionário");
         Button salvar = new Button("Salvar título e publicação");
         Button adicionarQuestao = new Button("Adicionar questão");
+        Button consultarResultados = new Button("Consultar resultados consolidados");
+        Button exportarResultados = new Button("Exportar resultados CSV");
 
         carregarAtividades.setOnAction(e -> {
             EventRow selecionado = evento.getValue();
@@ -540,15 +817,15 @@ public final class DesktopApplication extends Application {
             executar(status, () -> {
                 api.post("/questionarios", Map.of("idAtividade", selecionada.id(),
                         "titulo", titulo.getText().trim(), "anonimo", anonimo.isSelected(), "publicado", false), session);
-                abrirAvaliacao(selecionada, titulo, anonimo, publicado, gestao, questoes, status,
-                        enunciado, tipoQuestao, opcoes, escalaMinima, escalaMaxima);
+                abrirAvaliacao(selecionada, titulo, anonimo, publicado, permiteEdicao, gestao, questoes,
+                        status, enunciado, tipoQuestao, opcoes, escalaMinima, escalaMaxima);
             });
         });
 
         abrir.setOnAction(e -> {
             ActivityRow selecionada = atividade.getValue();
             if (selecionada == null) { status.setText("Selecione uma atividade."); return; }
-            executar(status, () -> abrirAvaliacao(selecionada, titulo, anonimo, publicado,
+            executar(status, () -> abrirAvaliacao(selecionada, titulo, anonimo, publicado, permiteEdicao,
                     gestao, questoes, status, enunciado, tipoQuestao, opcoes, escalaMinima, escalaMaxima));
         });
 
@@ -559,8 +836,10 @@ public final class DesktopApplication extends Application {
                 JsonNode questionario = api.get("/questionarios/atividade/" + selecionada.id(), session);
                 api.put("/questionarios/" + questionario.path("id").asLong(), Map.of(
                         "titulo", titulo.getText().trim(), "anonimo", anonimo.isSelected(),
-                        "publicado", publicado.isSelected()), session);
+                        "publicado", publicado.isSelected(), "permiteEdicao", permiteEdicao.isSelected()), session);
                 status.setText("Questionário atualizado.");
+                abrirAvaliacao(selecionada, titulo, anonimo, publicado, permiteEdicao, gestao, questoes,
+                        status, enunciado, tipoQuestao, opcoes, escalaMinima, escalaMaxima);
             });
         });
 
@@ -580,9 +859,41 @@ public final class DesktopApplication extends Application {
                 dados.put("escalaMaxima", "ESCALA_NUMERICA".equals(tipo) ? Integer.parseInt(escalaMaxima.getText()) : null);
                 api.post("/questoes", dados, session);
                 enunciado.clear();
-                abrirAvaliacao(selecionada, titulo, anonimo, publicado, gestao, questoes, status,
-                        enunciado, tipoQuestao, opcoes, escalaMinima, escalaMaxima);
+                abrirAvaliacao(selecionada, titulo, anonimo, publicado, permiteEdicao, gestao, questoes,
+                        status, enunciado, tipoQuestao, opcoes, escalaMinima, escalaMaxima);
                 status.setText("Questão adicionada.");
+            });
+        });
+
+        consultarResultados.setOnAction(e -> {
+            ActivityRow selecionada = atividade.getValue();
+            if (selecionada == null || !gerenciaEvento(evento.getValue())) {
+                status.setText("Somente o organizador pode consultar os resultados."); return;
+            }
+            executar(status, () -> {
+                JsonNode questionario = api.get("/questionarios/atividade/" + selecionada.id(), session);
+                JsonNode resultado = api.get("/questionarios/" + questionario.path("id").asLong() + "/resultados", session);
+                resultadosConsolidados.setText(formatarResultadosQuestionario(resultado));
+            });
+        });
+        exportarResultados.setOnAction(e -> {
+            ActivityRow selecionada = atividade.getValue();
+            if (selecionada == null || !gerenciaEvento(evento.getValue())) {
+                status.setText("Somente o organizador pode exportar os resultados."); return;
+            }
+            executar(status, () -> {
+                JsonNode questionario = api.get("/questionarios/atividade/" + selecionada.id(), session);
+                byte[] csv = api.getBytes("/questionarios/" + questionario.path("id").asLong()
+                        + "/resultados.csv", session);
+                FileChooser chooser = new FileChooser();
+                chooser.setTitle("Salvar resultados da avaliação");
+                chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Arquivo CSV", "*.csv"));
+                chooser.setInitialFileName("avaliacao-" + questionario.path("id").asLong() + ".csv");
+                File destino = chooser.showSaveDialog(stage);
+                if (destino != null) {
+                    Files.write(destino.toPath(), csv);
+                    status.setText("Resultados exportados para " + destino.getAbsolutePath());
+                }
             });
         });
 
@@ -595,7 +906,8 @@ public final class DesktopApplication extends Application {
         escalaMinima.setDisable(true);
         escalaMaxima.setDisable(true);
         gestao.getChildren().addAll(new Label("Gerenciamento do questionário"), titulo, anonimo,
-                publicado, salvar, new Separator(), enunciado, tipoQuestao, opcoes,
+                publicado, permiteEdicao, salvar, new HBox(8, consultarResultados, exportarResultados),
+                resultadosConsolidados, new Separator(), enunciado, tipoQuestao, opcoes,
                 new HBox(8, escalaMinima, escalaMaxima), adicionarQuestao);
         VBox content = new VBox(12, new Label("Evento"), evento, carregarAtividades,
                 new Label("Atividade"), atividade, new HBox(8, abrir, criar), status, gestao, questoes);
@@ -675,8 +987,53 @@ public final class DesktopApplication extends Application {
         eventSelectors.add(evento);
         ComboBox<String> tipo = new ComboBox<>(FXCollections.observableArrayList("Inscrições", "Frequências"));
         tipo.getSelectionModel().selectFirst();
-        Label status = new Label("A exportação exige perfil de administrador ou vínculo de organização do evento.");
+        Label resumo = new Label("Selecione um evento e visualize os dados antes de exportar.");
+        Label status = new Label("A consulta exige perfil de administrador ou vínculo de organização do evento.");
+        TableView<JsonNode> tabela = new TableView<>();
+        tabela.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        Button visualizar = new Button("Visualizar relatório");
         Button baixar = new Button("Exportar CSV");
+        visualizar.setOnAction(e -> {
+            EventRow selecionado = evento.getValue();
+            if (selecionado == null) { status.setText("Selecione um evento."); return; }
+            executar(status, () -> {
+                boolean inscricoes = tipo.getValue().startsWith("Ins");
+                JsonNode relatorio = api.get("/relatorios/eventos/" + selecionado.id()
+                        + (inscricoes ? "/inscricoes" : "/frequencias"), session);
+                String[] campos = inscricoes
+                        ? new String[]{"idInscricao", "participante", "email", "situacao", "atividades"}
+                        : new String[]{"idInscricaoEvento", "idInscricaoAtividade", "participante", "email",
+                                "atividade", "dataHora", "origem", "responsavel", "tipo",
+                                "presenteNaMarcacao", "presencaValidada", "situacao"};
+                String[] titulos = inscricoes
+                        ? new String[]{"Inscrição", "Participante", "E-mail", "Situação", "Atividades"}
+                        : new String[]{"Inscrição evento", "Inscrição atividade", "Participante", "E-mail",
+                                "Atividade", "Data/hora local", "Origem", "Responsável", "Tipo",
+                                "Presente", "Presença validada", "Situação"};
+                tabela.getColumns().clear();
+                for (int i = 0; i < campos.length; i++) {
+                    String campo = campos[i];
+                    TableColumn<JsonNode, String> coluna = new TableColumn<>(titulos[i]);
+                    coluna.setCellValueFactory(celula -> new ReadOnlyStringWrapper(
+                            textoCelula(celula.getValue().path(campo))));
+                    tabela.getColumns().add(coluna);
+                }
+                JsonNode linhas = relatorio.path(inscricoes ? "inscritos" : "frequencias");
+                List<JsonNode> itens = new ArrayList<>();
+                linhas.forEach(itens::add);
+                tabela.setItems(FXCollections.observableArrayList(itens));
+                if (inscricoes) {
+                    resumo.setText("Evento: " + relatorio.path("evento").asText()
+                            + " · Inscrições: " + relatorio.path("totalInscricoes").asLong()
+                            + " · Ativas: " + relatorio.path("inscricoesAtivas").asLong()
+                            + " · Atividades com inscrições: " + relatorio.path("atividades").size());
+                } else {
+                    resumo.setText("Evento: " + relatorio.path("evento").asText()
+                            + " · Registros exibidos: " + relatorio.path("totalRegistros").asLong());
+                }
+                status.setText(itens.size() + " linha(s) carregada(s).");
+            });
+        });
         baixar.setOnAction(e -> {
             EventRow selecionado = evento.getValue();
             if (selecionado == null) { status.setText("Selecione um evento."); return; }
@@ -692,9 +1049,22 @@ public final class DesktopApplication extends Application {
                 status.setText("Relatório salvo em " + destino.getAbsolutePath());
             });
         });
-        VBox content = new VBox(12, evento, tipo, baixar, status);
+        HBox acoes = new HBox(8, visualizar, baixar);
+        VBox content = new VBox(12, evento, tipo, acoes, resumo, status, tabela);
         content.setPadding(new Insets(18));
+        VBox.setVgrow(tabela, Priority.ALWAYS);
         return content;
+    }
+
+    private String textoCelula(JsonNode valor) {
+        if (valor == null || valor.isNull()) return "";
+        if (valor.isArray()) {
+            List<String> partes = new ArrayList<>();
+            valor.forEach(item -> partes.add(item.asText()));
+            return String.join(", ", partes);
+        }
+        if (valor.isBoolean()) return valor.asBoolean() ? "Sim" : "Não";
+        return valor.asText();
     }
 
     private Node gestaoTab() {
@@ -727,10 +1097,59 @@ public final class DesktopApplication extends Application {
         TextField prazo = new TextField(); prazo.setPromptText("Prazo de cancelamento ou vazio");
         CheckBox certificado = new CheckBox("Emitir certificado");
         CheckBox inscricoes = new CheckBox("Inscrições abertas");
+        ComboBox<String> modoInscricao = new ComboBox<>(FXCollections.observableArrayList("ESCOLHA_ATIVIDADES", "APENAS_EVENTO"));
+        CheckBox controlaVagasEvento = new CheckBox("Controlar vagas do evento");
+        ListView<JsonNode> equipe = new ListView<>();
+        equipe.setPrefHeight(130);
+        equipe.setCellFactory(lista -> new ListCell<>() {
+            @Override protected void updateItem(JsonNode item, boolean vazio) {
+                super.updateItem(item, vazio);
+                setText(vazio || item == null ? null : item.path("nome").asText("Organizador") + " · "
+                        + item.path("email").asText("") + (item.path("criadorPrincipal").asBoolean() ? " · criador principal" : ""));
+            }
+        });
+        TextField emailNovoOrganizador = new TextField();
+        emailNovoOrganizador.setPromptText("E-mail do co-organizador cadastrado");
         Label status = new Label();
         Button carregar = new Button("Carregar dados");
         Button salvar = new Button("Salvar evento");
         Button excluir = new Button("Excluir evento");
+        Button carregarEquipe = new Button("Carregar equipe");
+        Button adicionarOrganizador = new Button("Adicionar co-organizador");
+        Button removerOrganizador = new Button("Remover selecionado");
+        carregarEquipe.setOnAction(e -> {
+            EventRow selecionado = evento.getValue();
+            if (selecionado == null) { status.setText("Selecione um evento."); return; }
+            executar(status, () -> {
+                JsonNode resposta = api.get("/eventos/" + selecionado.id() + "/organizadores", session);
+                List<JsonNode> itens = new ArrayList<>();
+                resposta.forEach(itens::add);
+                equipe.setItems(FXCollections.observableArrayList(itens));
+                status.setText(itens.size() + " organizador(es) vinculados.");
+            });
+        });
+        adicionarOrganizador.setOnAction(e -> {
+            EventRow selecionado = evento.getValue();
+            if (selecionado == null || emailNovoOrganizador.getText().isBlank()) {
+                status.setText("Selecione um evento e informe o e-mail."); return;
+            }
+            executar(status, () -> {
+                api.post("/eventos/" + selecionado.id() + "/organizadores",
+                        Map.of("email", emailNovoOrganizador.getText().trim()), session);
+                emailNovoOrganizador.clear();
+                carregarEquipe.fire();
+            });
+        });
+        removerOrganizador.setOnAction(e -> {
+            EventRow selecionado = evento.getValue();
+            JsonNode organizador = equipe.getSelectionModel().getSelectedItem();
+            if (selecionado == null || organizador == null) { status.setText("Selecione um co-organizador."); return; }
+            executar(status, () -> {
+                api.delete("/eventos/" + selecionado.id() + "/organizadores/"
+                        + organizador.path("idUsuario").asInt(), session);
+                carregarEquipe.fire();
+            });
+        });
         carregar.setOnAction(e -> {
             EventRow selecionado = evento.getValue();
             if (selecionado == null) { status.setText("Selecione um evento."); return; }
@@ -749,9 +1168,12 @@ public final class DesktopApplication extends Application {
             cargaFixa.setText(Double.toString(dados.path("cargaHorariaFixaMinutos").asInt() / 60.0));
             fuso.setText(dados.path("fusoHorario").asText("America/Sao_Paulo"));
             prazo.setText(dados.path("prazoCancelamento").asText(""));
+            modoInscricao.setValue(dados.path("modoInscricao").asText("ESCOLHA_ATIVIDADES"));
+            controlaVagasEvento.setSelected(dados.path("controlaVagasEvento").asBoolean(true));
             certificado.setSelected(dados.path("certificado").asBoolean());
             inscricoes.setSelected(dados.path("inscricoesAbertas").asBoolean());
             status.setText("Confira os valores e salve. A API valida vínculo de organização e período da programação.");
+            carregarEquipe.fire();
         });
         salvar.setOnAction(e -> {
             EventRow selecionado = evento.getValue();
@@ -774,6 +1196,8 @@ public final class DesktopApplication extends Application {
                 dados.put("status", statusEvento.getValue());
                 dados.put("fusoHorario", fuso.getText().trim());
                 dados.put("prazoCancelamento", prazo.getText().isBlank() ? null : prazo.getText().trim());
+                dados.put("modoInscricao", modoInscricao.getValue());
+                dados.put("controlaVagasEvento", controlaVagasEvento.isSelected());
                 api.put("/eventos/" + selecionado.id(), dados, session);
                 preencherEventos(null);
                 status.setText("Evento atualizado.");
@@ -794,7 +1218,10 @@ public final class DesktopApplication extends Application {
         VBox content = new VBox(9, evento, carregar, titulo, descricao, inicio, fim,
                 capacidade, modalidade, statusEvento, certificado, minimo, criterioFrequencia,
                 horasMinimas, modoCarga, cargaFixa, inscricoes,
-                fuso, prazo, new HBox(8, salvar, excluir), status);
+                modoInscricao, controlaVagasEvento, fuso, prazo,
+                new HBox(8, salvar, excluir), new Separator(), new Label("Co-organizadores"),
+                carregarEquipe, equipe, emailNovoOrganizador,
+                new HBox(8, adicionarOrganizador, removerOrganizador), status);
         content.setPadding(new Insets(16));
         return new ScrollPane(content);
     }
@@ -811,15 +1238,37 @@ public final class DesktopApplication extends Application {
         TextField horaInicio = new TextField();
         TextField horaFim = new TextField();
         TextField tipo = new TextField();
+        TextField categoria = new TextField();
         TextField trilha = new TextField();
         TextField vagas = new TextField();
         CheckBox controlaVagas = new CheckBox("Limitar vagas");
         ComboBox<String> criterio = new ComboBox<>(FXCollections.observableArrayList("CHECKIN", "ENTRADA_SAIDA", "MANUAL"));
         ComboBox<String> metodoCheckin = new ComboBox<>(FXCollections.observableArrayList("QR", "NOME_CPF"));
+        TextField webBase = new TextField("http://localhost:3000");
+        webBase.setPromptText("URL do site acessível pelo celular, ex.: http://192.168.1.20:3000");
+        ImageView qrAtividade = new ImageView();
+        qrAtividade.setFitWidth(240);
+        qrAtividade.setFitHeight(240);
+        qrAtividade.setPreserveRatio(true);
         Label status = new Label();
         Button carregar = new Button("Carregar atividades");
         Button salvar = new Button("Salvar atividade");
         Button excluir = new Button("Excluir atividade");
+        Button exibirQr = new Button("Gerar QR temporário desta atividade");
+        exibirQr.setOnAction(e -> {
+            ActivityRow selecionada = atividade.getValue();
+            if (selecionada == null || webBase.getText().isBlank()) {
+                status.setText("Selecione uma atividade e informe a URL do site."); return;
+            }
+            executar(status, () -> {
+                String base = URLEncoder.encode(webBase.getText().trim(), StandardCharsets.UTF_8);
+                JsonNode dadosQr = api.get("/atividades/" + selecionada.id() + "/checkin-qr?webBase=" + base, session);
+                byte[] png = java.util.Base64.getDecoder().decode(dadosQr.path("imagemBase64").asText());
+                qrAtividade.setImage(new Image(new ByteArrayInputStream(png)));
+                status.setText("QR temporário válido até " + dadosQr.path("expiraEm").asText()
+                        + ". O código é rotacionado em janelas de cinco minutos.");
+            });
+        });
         carregar.setOnAction(e -> {
             EventRow selecionado = evento.getValue();
             if (selecionado == null) { status.setText("Selecione um evento."); return; }
@@ -841,6 +1290,7 @@ public final class DesktopApplication extends Application {
             horaInicio.setText(dados.path("horaInicio").asText());
             horaFim.setText(dados.path("horaFim").asText());
             tipo.setText(dados.path("tipo").asText(""));
+            categoria.setText(dados.path("categoria").asText(""));
             trilha.setText(dados.path("trilha").path("nome").asText(""));
             vagas.setText(Integer.toString(dados.path("vagas").asInt()));
             controlaVagas.setSelected(dados.path("controlaVagas").asBoolean());
@@ -862,6 +1312,7 @@ public final class DesktopApplication extends Application {
                 dados.put("horaInicio", horaInicio.getText().trim());
                 dados.put("horaFim", horaFim.getText().trim());
                 dados.put("tipo", tipo.getText().trim());
+                dados.put("categoria", categoria.getText().trim());
                 dados.put("vagas", Integer.parseInt(vagas.getText()));
                 dados.put("controlaVagas", controlaVagas.isSelected());
                 dados.put("tipoFrequencia", criterio.getValue());
@@ -887,8 +1338,8 @@ public final class DesktopApplication extends Application {
             }));
         });
         VBox content = new VBox(9, evento, carregar, atividade, nome, descricao, data,
-                horaInicio, horaFim, tipo, trilha, local, vagas, controlaVagas, criterio, metodoCheckin,
-                new HBox(8, salvar, excluir), status);
+                horaInicio, horaFim, tipo, categoria, trilha, local, vagas, controlaVagas, criterio, metodoCheckin,
+                new HBox(8, salvar, excluir, exibirQr), webBase, qrAtividade, status);
         content.setPadding(new Insets(16));
         return new ScrollPane(content);
     }
@@ -913,6 +1364,7 @@ public final class DesktopApplication extends Application {
         });
         TextField nome = new TextField(); nome.setPromptText("Nome da pessoa");
         TextField organizacao = new TextField(); organizacao.setPromptText("Organização");
+        TextField emailPessoa = new TextField(); emailPessoa.setPromptText("E-mail (opcional; certificados)");
         TextField foto = new TextField(); foto.setPromptText("URL da foto (opcional)");
         TextArea biografia = new TextArea(); biografia.setPromptText("Biografia"); biografia.setPrefRowCount(3);
         ComboBox<String> papel = new ComboBox<>(FXCollections.observableArrayList("PALESTRANTE", "APRESENTADOR", "RESPONSAVEL"));
@@ -921,7 +1373,20 @@ public final class DesktopApplication extends Application {
         Button carregar = new Button("Carregar atividades");
         Button carregarPessoas = new Button("Carregar pessoas vinculadas");
         Button baixarCertificado = new Button("Baixar certificado da pessoa selecionada");
+        Button enviarCertificadoPessoa = new Button("Enviar certificado por e-mail");
         Button vincular = new Button("Vincular à atividade");
+        Button editarVinculo = new Button("Salvar alterações da pessoa selecionada");
+        Button removerVinculo = new Button("Remover vínculo selecionado");
+        pessoasEvento.getSelectionModel().selectedItemProperty().addListener((obs, anterior, vinculo) -> {
+            if (vinculo == null) return;
+            JsonNode pessoa = vinculo.path("pessoa");
+            nome.setText(pessoa.path("nome").asText(""));
+            organizacao.setText(pessoa.path("organizacao").asText(""));
+            emailPessoa.setText(pessoa.path("email").asText(""));
+            foto.setText(pessoa.path("fotoUrl").asText(""));
+            biografia.setText(pessoa.path("biografia").asText(""));
+            papel.setValue(vinculo.path("papel").asText("RESPONSAVEL"));
+        });
         carregar.setOnAction(e -> {
             EventRow selecionado = evento.getValue();
             if (selecionado == null) { status.setText("Selecione um evento."); return; }
@@ -972,6 +1437,21 @@ public final class DesktopApplication extends Application {
                 }
             });
         });
+        enviarCertificadoPessoa.setOnAction(e -> {
+            EventRow eventoSelecionado = evento.getValue();
+            JsonNode vinculo = pessoasEvento.getSelectionModel().getSelectedItem();
+            if (eventoSelecionado == null || vinculo == null) {
+                status.setText("Selecione um evento e uma pessoa da programação."); return;
+            }
+            String papelCertificado = vinculo.path("papel").asText("");
+            long idPessoa = vinculo.path("pessoa").path("id").asLong(0);
+            executar(status, () -> {
+                JsonNode resposta = api.post("/eventos/" + eventoSelecionado.id()
+                        + "/pessoas-programacao/" + idPessoa + "/certificado/enviar-email?papel="
+                        + URLEncoder.encode(papelCertificado, StandardCharsets.UTF_8), null, session);
+                status.setText(resposta.path("mensagem").asText("Solicitação de envio processada."));
+            });
+        });
         vincular.setOnAction(e -> {
             ActivityRow selecionada = atividade.getValue();
             if (selecionada == null || nome.getText().isBlank()) { status.setText("Selecione uma atividade e informe o nome."); return; }
@@ -981,16 +1461,54 @@ public final class DesktopApplication extends Application {
                 dados.put("organizacao", organizacao.getText().trim());
                 dados.put("biografia", biografia.getText().trim());
                 dados.put("fotoUrl", foto.getText().trim());
+                dados.put("email", emailPessoa.getText().trim());
                 dados.put("papel", papel.getValue());
                 api.post("/atividades/" + selecionada.id() + "/pessoas", dados, session);
                 status.setText("Pessoa vinculada à programação.");
-                nome.clear(); organizacao.clear(); biografia.clear(); foto.clear();
+                nome.clear(); organizacao.clear(); emailPessoa.clear(); biografia.clear(); foto.clear();
             });
         });
+        editarVinculo.setOnAction(e -> {
+            JsonNode vinculo = pessoasEvento.getSelectionModel().getSelectedItem();
+            if (vinculo == null) { status.setText("Selecione primeiro um vínculo da programação."); return; }
+            long idAtividadeVinculo = vinculo.path("idAtividade").asLong(0);
+            long idPessoa = vinculo.path("pessoa").path("id").asLong(0);
+            if (idAtividadeVinculo <= 0 || idPessoa <= 0) {
+                status.setText("O vínculo selecionado não contém identificadores válidos."); return;
+            }
+            executar(status, () -> {
+                Map<String, Object> dados = new HashMap<>();
+                dados.put("nome", nome.getText().trim());
+                dados.put("organizacao", organizacao.getText().trim());
+                dados.put("email", emailPessoa.getText().trim());
+                dados.put("biografia", biografia.getText().trim());
+                dados.put("fotoUrl", foto.getText().trim());
+                dados.put("papel", papel.getValue());
+                api.put("/atividades/" + idAtividadeVinculo + "/pessoas/" + idPessoa, dados, session);
+                carregarPessoas.fire();
+                status.setText("Dados da pessoa e papel neste vínculo atualizados.");
+            });
+        });
+        removerVinculo.setOnAction(e -> {
+            JsonNode vinculo = pessoasEvento.getSelectionModel().getSelectedItem();
+            if (vinculo == null) { status.setText("Selecione primeiro um vínculo da programação."); return; }
+            long idAtividadeVinculo = vinculo.path("idAtividade").asLong(0);
+            long idPessoa = vinculo.path("pessoa").path("id").asLong(0);
+            if (idAtividadeVinculo <= 0 || idPessoa <= 0) {
+                status.setText("O vínculo selecionado não contém identificadores válidos."); return;
+            }
+            Alert confirmacao = new Alert(Alert.AlertType.CONFIRMATION,
+                    "Remover esta pessoa somente da atividade selecionada?", ButtonType.CANCEL, ButtonType.OK);
+            confirmacao.showAndWait().filter(b -> b == ButtonType.OK).ifPresent(b -> executar(status, () -> {
+                api.delete("/atividades/" + idAtividadeVinculo + "/pessoas/" + idPessoa, session);
+                carregarPessoas.fire();
+                status.setText("Vínculo removido. A pessoa continua em outras atividades, se houver.");
+            }));
+        });
         VBox content = new VBox(10, new Label("Evento"), evento, carregar,
-                carregarPessoas, pessoasEvento, baixarCertificado,
-                new Label("Atividade"), atividade, nome, organizacao, papel, foto,
-                biografia, vincular, status);
+                carregarPessoas, pessoasEvento, baixarCertificado, enviarCertificadoPessoa,
+                new HBox(8, editarVinculo, removerVinculo), new Label("Atividade"), atividade,
+                nome, organizacao, emailPessoa, papel, foto, biografia, vincular, status);
         content.setPadding(new Insets(16));
         return new ScrollPane(content);
     }
@@ -1132,6 +1650,12 @@ public final class DesktopApplication extends Application {
         TextField cargaFixa = new TextField("0"); cargaFixa.setPromptText("Carga fixa do certificado em horas");
         TextField prazoCancelamento = new TextField();
         prazoCancelamento.setPromptText("Prazo para cancelar: AAAA-MM-DDTHH:mm (opcional)");
+        TextField fuso = new TextField("America/Sao_Paulo");
+        fuso.setPromptText("Fuso horário IANA (ex.: America/Sao_Paulo)");
+        ComboBox<String> modoInscricao = new ComboBox<>(FXCollections.observableArrayList("ESCOLHA_ATIVIDADES", "APENAS_EVENTO"));
+        modoInscricao.getSelectionModel().selectFirst();
+        CheckBox controlaVagasEvento = new CheckBox("Controlar vagas do evento");
+        controlaVagasEvento.setSelected(true);
         CheckBox certificado = new CheckBox("Emitir certificado conforme frequência mínima");
         CheckBox inscricoes = new CheckBox("Abrir inscrições");
         Label status = new Label();
@@ -1152,15 +1676,18 @@ public final class DesktopApplication extends Application {
             dados.put("inscricoesAbertas", inscricoes.isSelected());
             dados.put("modalidade", modalidade.getValue());
             dados.put("status", statusEvento.getValue());
-            dados.put("fusoHorario", "America/Sao_Paulo");
+            dados.put("fusoHorario", fuso.getText().trim());
             dados.put("prazoCancelamento", prazoCancelamento.getText().isBlank() ? null : prazoCancelamento.getText().trim());
+            dados.put("modoInscricao", modoInscricao.getValue());
+            dados.put("controlaVagasEvento", controlaVagasEvento.isSelected());
             api.post("/eventos", dados, session);
             preencherEventos(null);
             status.setText("Evento criado e você foi vinculado como organizador.");
         }));
         VBox content = new VBox(9, titulo, descricao, inicio, fim, capacidade,
                 modalidade, statusEvento, certificado, minimo, criterioFrequencia, horasMinimas,
-                modoCarga, cargaFixa, inscricoes, prazoCancelamento, salvar, status);
+                modoCarga, cargaFixa, inscricoes, modoInscricao, controlaVagasEvento,
+                fuso, prazoCancelamento, salvar, status);
         content.setPadding(new Insets(16));
         return new ScrollPane(content);
     }
@@ -1177,7 +1704,11 @@ public final class DesktopApplication extends Application {
         local.setPromptText("Selecione um local cadastrado (opcional)");
         localSelectors.add(local);
         TextField trilha = new TextField(); trilha.setPromptText("Trilha");
-        TextField categoria = new TextField("Palestra"); categoria.setPromptText("Categoria");
+        ComboBox<String> tipo = new ComboBox<>(FXCollections.observableArrayList(
+                "Palestra", "Apresentação oral", "Pôster", "Produto", "Mesa-redonda", "Oficina", "Minicurso", "Outro"));
+        tipo.getSelectionModel().selectFirst();
+        TextField tipoPersonalizado = new TextField(); tipoPersonalizado.setPromptText("Tipo personalizado (se Outro)");
+        TextField categoria = new TextField(); categoria.setPromptText("Categoria (ex.: acadêmica, cultural)");
         TextField vagas = new TextField("0"); vagas.setPromptText("0 = ilimitadas");
         ComboBox<String> criterio = new ComboBox<>(FXCollections.observableArrayList("CHECKIN", "ENTRADA_SAIDA", "MANUAL"));
         criterio.getSelectionModel().selectFirst();
@@ -1197,7 +1728,8 @@ public final class DesktopApplication extends Application {
                 dados.put("data", data.getText().trim());
                 dados.put("horaInicio", horaInicio.getText().trim() + ":00");
                 dados.put("horaFim", horaFim.getText().trim() + ":00");
-                dados.put("tipo", categoria.getText().trim());
+                dados.put("tipo", "Outro".equals(tipo.getValue()) ? tipoPersonalizado.getText().trim() : tipo.getValue());
+                dados.put("categoria", categoria.getText().trim());
                 dados.put("controlaVagas", numeroVagas > 0);
                 dados.put("vagas", Math.max(0, numeroVagas));
                 dados.put("tipoFrequencia", criterio.getValue());
@@ -1210,7 +1742,7 @@ public final class DesktopApplication extends Application {
                 status.setText(mensagemAtividade(criada, "Atividade criada."));
             });
         });
-        VBox content = new VBox(9, evento, nome, descricao, data, horaInicio, horaFim, categoria,
+        VBox content = new VBox(9, evento, nome, descricao, data, horaInicio, horaFim, tipo, tipoPersonalizado, categoria,
                 local, trilha, vagas, criterio, metodoCheckin, salvar, status);
         content.setPadding(new Insets(16));
         return new ScrollPane(content);
@@ -1336,6 +1868,12 @@ public final class DesktopApplication extends Application {
         @Override public String toString() {
             return "Evento #" + idEvento() + " · inscrição #" + id() + (cancelada() ? " (cancelada)" : "");
         }
+    }
+    private record UserRow(JsonNode data) {
+        long id() { return data.path("id").asLong(); }
+        String nome() { return data.path("nome").asText("Usuário"); }
+        @Override public String toString() { return nome() + " · " + data.path("email").asText("")
+                + " · " + data.path("perfil").asText("USUARIO"); }
     }
     private record LocalRow(long id, String nome) {
         @Override public String toString() { return nome; }

@@ -3,6 +3,7 @@ package br.ueg.eventos.application.service.resposta;
 import br.ueg.eventos.application.port.in.resposta.RemoverRespostaPort;
 import br.ueg.eventos.application.port.out.RespostaRepositoryPort;
 import br.ueg.eventos.domain.exception.RegraNegocioException;
+import br.ueg.eventos.domain.exception.AcessoNegadoException;
 
 public class RemoverRespostaService implements RemoverRespostaPort {
 
@@ -17,7 +18,7 @@ public class RemoverRespostaService implements RemoverRespostaPort {
         var resposta = respostaRepository.buscarPorId(id)
                 .orElseThrow(() -> new RegraNegocioException("Resposta não encontrada."));
         if (idExecutor == null || !resposta.getIdUsuario().equals(idExecutor)) {
-            throw new RegraNegocioException("Só é permitido remover a própria resposta.");
+            throw new AcessoNegadoException("Só é permitido remover a própria resposta.");
         }
         respostaRepository.excluir(id);
     }

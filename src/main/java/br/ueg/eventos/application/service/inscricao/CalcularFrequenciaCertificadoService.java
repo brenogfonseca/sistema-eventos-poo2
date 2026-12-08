@@ -7,14 +7,15 @@ import br.ueg.eventos.application.port.out.FrequenciaRepositoryPort;
 import br.ueg.eventos.application.port.out.InscricaoEventoRepositoryPort;
 import br.ueg.eventos.application.port.out.InscricaoRepositoryPort;
 import br.ueg.eventos.domain.exception.RegraNegocioException;
+import br.ueg.eventos.domain.exception.AcessoNegadoException;
 import br.ueg.eventos.domain.model.Atividade;
 import br.ueg.eventos.domain.model.Evento;
 import br.ueg.eventos.domain.model.Frequencia;
 import br.ueg.eventos.domain.model.Inscricao;
 import br.ueg.eventos.domain.model.InscricaoEvento;
-import br.ueg.eventos.domain.model.TipoFrequenciaEnum;
+import br.ueg.eventos.domain.model.certificado.PoliticasCertificado;
+import br.ueg.eventos.domain.model.certificado.ResumoFrequenciaEvento;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
@@ -51,7 +52,7 @@ public class CalcularFrequenciaCertificadoService implements CalcularFrequenciaC
                 .orElseThrow(() -> new RegraNegocioException("Evento não encontrado."));
         if (!inscricaoEvento.estaAtiva()) throw new RegraNegocioException("A inscrição no evento está cancelada.");
         if (idUsuario == null || !inscricaoEvento.getIdUsuario().equals(idUsuario)) {
-            throw new RegraNegocioException("Só é permitido consultar a própria frequência.");
+            throw new AcessoNegadoException("Só é permitido consultar a própria frequência.");
         }
 
         Map<Long, Inscricao> selecoesAtivas = new HashMap<>();
@@ -63,11 +64,19 @@ public class CalcularFrequenciaCertificadoService implements CalcularFrequenciaC
                 .map(IntervaloAtividade::de)
                 .sorted(Comparator.comparing(IntervaloAtividade::inicio))
                 .toList();
+        List<Integer> idsInscricoesAtividade = selecoesAtivas.values().stream()
+                .map(inscricao -> Math.toIntExact(inscricao.getId())).distinct().toList();
+        Map<Integer, List<Frequencia>> historicosPorInscricao = frequenciaRepository
+                .listarPorInscricoes(idsInscricoesAtividade).stream()
+                .collect(java.util.stream.Collectors.groupingBy(Frequencia::getIdInscricao));
         Map<Long, Boolean> presencaValidada = new HashMap<>();
         for (IntervaloAtividade intervalo : intervalos) {
             Inscricao selecao = selecoesAtivas.get(intervalo.atividade().getId());
             if (selecao != null) {
-                presencaValidada.put(intervalo.atividade().getId(), validada(selecao, intervalo.atividade()));
+                List<Frequencia> historico = historicosPorInscricao.getOrDefault(
+                        Math.toIntExact(selecao.getId()), List.of());
+                presencaValidada.put(intervalo.atividade().getId(), intervalo.atividade().getTipoFrequencia()
+                        .politica().estaValidada(historico));
             }
         }
 
@@ -98,57 +107,31 @@ public class CalcularFrequenciaCertificadoService implements CalcularFrequenciaC
         }
 
         double percentual = total == 0 ? 0.0 : Math.round((presentes * 10000.0) / total) / 100.0;
-        boolean criterioAtendido = "PERCENTUAL".equals(evento.getCriterioFrequenciaCertificado())
-                ? BigDecimal.valueOf(presentes).multiply(BigDecimal.valueOf(100))
-                        .compareTo(BigDecimal.valueOf(total)
-                                .multiply(BigDecimal.valueOf(evento.getFrequenciaMinima()))) >= 0
-                : presentes >= evento.getFrequenciaMinimaMinutos();
-        boolean elegivel = evento.isCertificado() && total > 0 && criterioAtendido;
-        long cargaCertificado = "FIXA".equals(evento.getModoCargaHorariaCertificado())
-                ? evento.getCargaHorariaFixaMinutos() : presentes;
+        ResumoFrequenciaEvento resumo = new ResumoFrequenciaEvento(presentes, total);
+        var resultadoCriterio = evento.isCertificado()
+                ? PoliticasCertificado.criterio(evento.getCriterioFrequenciaCertificado(),
+                    evento.getFrequenciaMinima(), evento.getFrequenciaMinimaMinutos()).avaliar(resumo)
+                : br.ueg.eventos.domain.model.certificado.ResultadoElegibilidade.inelegivel(
+                    "O organizador não habilitou a emissão de certificados neste evento.");
+        boolean elegivel = evento.isCertificado() && resultadoCriterio.elegivel();
+        String motivo = elegivel ? null : resultadoCriterio.motivo();
+        long cargaCertificado = evento.isCertificado()
+                ? PoliticasCertificado.cargaHoraria(evento.getModoCargaHorariaCertificado(),
+                    evento.getCargaHorariaFixaMinutos()).calcularMinutos(presentes)
+                : 0;
         return new Resultado(evento.isCertificado(), evento.getFrequenciaMinima(),
                 evento.getCriterioFrequenciaCertificado(), evento.getFrequenciaMinimaMinutos(),
                 evento.getModoCargaHorariaCertificado(), cargaCertificado,
-                percentual, presentes, total, elegivel);
+                percentual, presentes, total, elegivel, motivo);
     }
 
     private boolean cobre(IntervaloAtividade intervalo, LocalDateTime inicio, LocalDateTime fim) {
         return !intervalo.inicio().isAfter(inicio) && !intervalo.fim().isBefore(fim);
     }
 
-    private boolean validada(Inscricao inscricao, Atividade atividade) {
-        List<Frequencia> marcacoes = frequenciaRepository.listarPorInscricao(Math.toIntExact(inscricao.getId()));
-        var correcaoOrganizador = marcacoes.stream()
-                .filter(f -> "CORRECAO_ORGANIZADOR".equalsIgnoreCase(f.getOrigem()))
-                .max(Comparator.comparing(Frequencia::getDataHora)
-                        .thenComparing(f -> f.getId() == null ? 0 : f.getId()));
-        if (correcaoOrganizador.isPresent()) return correcaoOrganizador.get().isPresente();
-        TipoFrequenciaEnum politica = atividade.getTipoFrequencia();
-        if (politica == TipoFrequenciaEnum.CHECKIN) {
-            return marcacoes.stream().anyMatch(f -> f.isPresente() && "CHECKIN".equalsIgnoreCase(f.getTipo())
-                    && !"CORRECAO_ORGANIZADOR".equalsIgnoreCase(f.getOrigem()));
-        }
-        if (politica == TipoFrequenciaEnum.ENTRADA_SAIDA) {
-            boolean entrada = marcacoes.stream().anyMatch(f -> f.isPresente()
-                    && List.of("QR_ENTRADA", "BUSCA_ENTRADA").contains(f.getOrigem().toUpperCase()));
-            boolean saida = marcacoes.stream().anyMatch(f -> f.isPresente()
-                    && List.of("QR_SAIDA", "BUSCA_SAIDA").contains(f.getOrigem().toUpperCase()));
-            return entrada && saida;
-        }
-        return marcacoes.stream()
-                .filter(f -> "MANUAL".equalsIgnoreCase(f.getTipo()))
-                .max(Comparator.comparing(Frequencia::getDataHora)
-                        .thenComparing(f -> f.getId() == null ? 0 : f.getId()))
-                .map(Frequencia::isPresente)
-                .orElse(false);
-    }
-
     private record IntervaloAtividade(Atividade atividade, LocalDateTime inicio, LocalDateTime fim) {
         private static IntervaloAtividade de(Atividade atividade) {
-            LocalDateTime inicio = LocalDateTime.of(atividade.getData(), atividade.getHoraInicio());
-            LocalDateTime fim = LocalDateTime.of(atividade.getData(), atividade.getHoraFim());
-            if (fim.isBefore(inicio)) fim = fim.plusDays(1);
-            return new IntervaloAtividade(atividade, inicio, fim);
+            return new IntervaloAtividade(atividade, atividade.getPeriodo().getInicio(), atividade.getPeriodo().getFim());
         }
     }
 }

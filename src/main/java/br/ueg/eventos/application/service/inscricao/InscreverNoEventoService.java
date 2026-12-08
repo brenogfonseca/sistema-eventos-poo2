@@ -38,18 +38,11 @@ public class InscreverNoEventoService implements InscreverNoEventoPort {
                 .orElseThrow(() -> new RegraNegocioException("Usuário não encontrado."));
         Evento evento = eventoRepository.buscarPorId(idEvento)
                 .orElseThrow(() -> new RegraNegocioException("Evento não encontrado."));
-        validarEventoAberto(evento);
+        LocalDateTime agora = LocalDateTime.now(java.time.ZoneId.of(evento.getFusoHorario()));
+        if (!evento.podeReceberInscricoes(agora))
+            throw new RegraNegocioException("O evento não está aceitando inscrições neste momento.");
 
-        return inscricaoRepository.inscreverSeDisponivel(idEvento, idUsuario, evento.getCapacidadeMaxima());
-    }
-
-    private void validarEventoAberto(Evento evento) {
-        if (evento.isDeletado()) throw new RegraNegocioException("Não é possível se inscrever em um evento excluído.");
-        if (!evento.isPublicado()) throw new RegraNegocioException("Não é possível se inscrever em um evento que não está publicado.");
-        if (!evento.isInscricoesAbertas()) throw new RegraNegocioException("As inscrições para este evento estão fechadas.");
-        if (!evento.getPeriodo().getInicio().isAfter(
-                LocalDateTime.now(java.time.ZoneId.of(evento.getFusoHorario())))) {
-            throw new RegraNegocioException("Não é possível se inscrever depois que o evento começou.");
-        }
+        int capacidade = evento.isControlaVagasEvento() ? evento.getCapacidadeMaxima() : Integer.MAX_VALUE;
+        return inscricaoRepository.inscreverSeDisponivel(idEvento, idUsuario, capacidade);
     }
 }

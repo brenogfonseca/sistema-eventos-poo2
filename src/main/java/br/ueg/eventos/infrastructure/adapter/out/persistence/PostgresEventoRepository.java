@@ -34,8 +34,10 @@ public class PostgresEventoRepository implements EventoRepositoryPort {
                 criterio_frequencia_certificado,
                 frequencia_minima_minutos,
                 modo_carga_horaria_certificado,
-                carga_horaria_fixa_minutos
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                carga_horaria_fixa_minutos,
+                modo_inscricao,
+                controla_vagas_evento
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
     private static final String UPDATE = """
@@ -56,7 +58,9 @@ public class PostgresEventoRepository implements EventoRepositoryPort {
                 criterio_frequencia_certificado = ?,
                 frequencia_minima_minutos = ?,
                 modo_carga_horaria_certificado = ?,
-                carga_horaria_fixa_minutos = ?
+                carga_horaria_fixa_minutos = ?,
+                modo_inscricao = ?,
+                controla_vagas_evento = ?
             WHERE id = ?
             """;
 
@@ -201,7 +205,7 @@ public class PostgresEventoRepository implements EventoRepositoryPort {
                      connection.prepareStatement(UPDATE)) {
 
             preencherParametros(statement, evento);
-            statement.setLong(18, evento.getId());
+            statement.setLong(20, evento.getId());
 
             int linhasAtualizadas = statement.executeUpdate();
 
@@ -244,6 +248,8 @@ public class PostgresEventoRepository implements EventoRepositoryPort {
         statement.setInt(15, evento.getFrequenciaMinimaMinutos());
         statement.setString(16, evento.getModoCargaHorariaCertificado());
         statement.setInt(17, evento.getCargaHorariaFixaMinutos());
+        statement.setString(18, evento.getModoInscricao().name());
+        statement.setInt(19, evento.isControlaVagasEvento() ? 1 : 0);
     }
 
     private Optional<Evento> buscarPorId(
@@ -294,7 +300,9 @@ public class PostgresEventoRepository implements EventoRepositoryPort {
                 resultSet.getString("criterio_frequencia_certificado"),
                 resultSet.getInt("frequencia_minima_minutos"),
                 resultSet.getString("modo_carga_horaria_certificado"),
-                resultSet.getInt("carga_horaria_fixa_minutos")
+                resultSet.getInt("carga_horaria_fixa_minutos"),
+                resultSet.getString("modo_inscricao"),
+                resultSet.getInt("controla_vagas_evento") == 1
         );
     }
 }

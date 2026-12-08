@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.usuario;
 
+
+import br.ueg.eventos.domain.exception.AcessoNegadoException;
 import br.ueg.eventos.application.port.in.usuario.BuscarUsuarioPorIdPort;
 import br.ueg.eventos.application.port.out.UsuarioRepositoryPort;
 import br.ueg.eventos.domain.exception.RegraNegocioException;
@@ -29,7 +31,7 @@ public class BuscarUsuarioPorIdService implements BuscarUsuarioPorIdPort {
         boolean ehAdministrador = executor.podeGerenciarUsuariosEOutrosEventos();
 
         if (!ehProprioUsuario && !ehAdministrador) {
-            throw new RegraNegocioException(
+            throw new AcessoNegadoException(
                     "Acesso negado: você só pode consultar seus próprios dados.");
         }
 

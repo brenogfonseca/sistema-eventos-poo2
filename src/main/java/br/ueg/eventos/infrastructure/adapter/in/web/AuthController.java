@@ -31,8 +31,6 @@ public final class AuthController {
             ctx.status(HttpStatus.UNAUTHORIZED).result(e.getMessage());
         } catch (IllegalStateException e) {
             ctx.status(HttpStatus.SERVICE_UNAVAILABLE).result("A autenticação do sistema não está configurada.");
-        } catch (Exception e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result("Envie um JSON válido com e-mail e senha.");
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 }

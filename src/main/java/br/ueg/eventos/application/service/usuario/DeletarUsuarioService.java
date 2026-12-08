@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.usuario;
 
+
+import br.ueg.eventos.domain.exception.AcessoNegadoException;
 import br.ueg.eventos.application.port.in.usuario.DeletarUsuarioPort;
 import br.ueg.eventos.application.port.out.UsuarioRepositoryPort;
 import br.ueg.eventos.domain.exception.RegraNegocioException;
@@ -24,7 +26,7 @@ public class DeletarUsuarioService implements DeletarUsuarioPort {
                 "Executor não encontrado com o id: " + comando.idExecutor);
 
         if (!executor.podeGerenciarUsuariosEOutrosEventos()) {
-            throw new RegraNegocioException(
+            throw new AcessoNegadoException(
                     "Acesso negado: apenas administradores podem remover usuários.");
         }
 

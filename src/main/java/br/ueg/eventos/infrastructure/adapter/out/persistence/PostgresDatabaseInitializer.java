@@ -68,6 +68,21 @@ public class PostgresDatabaseInitializer {
                     11,
                     "Frequências persistidas como instantes com fuso horário",
                     "/db/migration/postgresql/V11__frequencias_com_instante_timezone.sql"
+            ),
+            new Migracao(
+                    12,
+                    "Políticas de inscrição, capacidade de atividades, edição de avaliações e verificação de certificados",
+                    "/db/migration/postgresql/V12__politicas_vagas_edicao_e_verificacao.sql"
+            ),
+            new Migracao(
+                    13,
+                    "Entrega de certificados e inscrição única por atividade",
+                    "/db/migration/postgresql/V13__certificados_verificacao_e_inscricoes_ativas.sql"
+            ),
+            new Migracao(
+                    14,
+                    "E-mail de contato das pessoas da programação",
+                    "/db/migration/postgresql/V14__email_pessoas_programacao.sql"
             )
     );
 

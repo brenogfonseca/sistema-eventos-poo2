@@ -1,6 +1,7 @@
 package br.ueg.eventos.infrastructure.adapter.out.persistence;
 
 import br.ueg.eventos.application.port.out.UsuarioRepositoryPort;
+import br.ueg.eventos.domain.exception.ConflitoNegocioException;
 import br.ueg.eventos.domain.model.Perfil;
 import br.ueg.eventos.domain.model.Usuario;
 
@@ -68,6 +69,9 @@ public class PostgresUsuarioRepository extends PostgresRepositorySupport
                             "O usuário atualizado não foi encontrado."
                     ));
         } catch (SQLException e) {
+            if ("23505".equals(e.getSQLState())) {
+                throw new ConflitoNegocioException("Já existe uma conta com este e-mail ou CPF.");
+            }
             throw new IllegalStateException(
                     "Erro ao salvar usuário no PostgreSQL.", e
             );

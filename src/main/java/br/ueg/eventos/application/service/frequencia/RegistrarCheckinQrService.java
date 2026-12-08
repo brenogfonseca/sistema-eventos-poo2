@@ -5,6 +5,7 @@ import br.ueg.eventos.application.port.in.frequencia.RegistrarCheckinPorInscrica
 import br.ueg.eventos.application.port.in.frequencia.RegistrarFrequenciaPort;
 import br.ueg.eventos.application.port.in.frequencia.RegistrarFrequenciaPort.ComandoRegistrarFrequencia;
 import br.ueg.eventos.application.port.out.AtividadeRepositoryPort;
+import br.ueg.eventos.application.port.out.EventoRepositoryPort;
 import br.ueg.eventos.application.port.out.CheckinQrTokenSignerPort;
 import br.ueg.eventos.application.port.out.FrequenciaRepositoryPort;
 import br.ueg.eventos.application.port.out.InscricaoEventoRepositoryPort;
@@ -30,6 +31,7 @@ import java.util.List;
 /** Valida o QR único do evento e registra presença na atividade escolhida pelo organizador. */
 public class RegistrarCheckinQrService implements RegistrarCheckinQrPort, RegistrarCheckinPorInscricaoPort {
     private final CheckinQrTokenSignerPort tokenSigner;
+    private final EventoRepositoryPort eventoRepository;
     private final InscricaoEventoRepositoryPort inscricaoEventoRepository;
     private final InscricaoRepositoryPort inscricaoRepository;
     private final AtividadeRepositoryPort atividadeRepository;
@@ -39,6 +41,7 @@ public class RegistrarCheckinQrService implements RegistrarCheckinQrPort, Regist
     private final VinculoColaboradorRepositoryPort vinculoColaboradorRepository;
     private final RegistrarFrequenciaPort registrarFrequenciaPort;
     private final Clock clock;
+    private final GarantirInscricaoAtividadeParaPresenca garantirInscricao;
 
     public RegistrarCheckinQrService(CheckinQrTokenSignerPort tokenSigner,
                                      InscricaoEventoRepositoryPort inscricaoEventoRepository,
@@ -49,7 +52,22 @@ public class RegistrarCheckinQrService implements RegistrarCheckinQrPort, Regist
                                      VinculoOrganizadorRepositoryPort vinculoOrganizadorRepository,
                                      VinculoColaboradorRepositoryPort vinculoColaboradorRepository,
                                      RegistrarFrequenciaPort registrarFrequenciaPort) {
-        this(tokenSigner, inscricaoEventoRepository, inscricaoRepository, atividadeRepository,
+        this(tokenSigner, null, inscricaoEventoRepository, inscricaoRepository, atividadeRepository,
+                frequenciaRepository, usuarioRepository, vinculoOrganizadorRepository,
+                vinculoColaboradorRepository, registrarFrequenciaPort, Clock.systemUTC());
+    }
+
+    public RegistrarCheckinQrService(CheckinQrTokenSignerPort tokenSigner,
+                                     EventoRepositoryPort eventoRepository,
+                                     InscricaoEventoRepositoryPort inscricaoEventoRepository,
+                                     InscricaoRepositoryPort inscricaoRepository,
+                                     AtividadeRepositoryPort atividadeRepository,
+                                     FrequenciaRepositoryPort frequenciaRepository,
+                                     UsuarioRepositoryPort usuarioRepository,
+                                     VinculoOrganizadorRepositoryPort vinculoOrganizadorRepository,
+                                     VinculoColaboradorRepositoryPort vinculoColaboradorRepository,
+                                     RegistrarFrequenciaPort registrarFrequenciaPort) {
+        this(tokenSigner, eventoRepository, inscricaoEventoRepository, inscricaoRepository, atividadeRepository,
                 frequenciaRepository, usuarioRepository, vinculoOrganizadorRepository,
                 vinculoColaboradorRepository, registrarFrequenciaPort, Clock.systemUTC());
     }
@@ -64,7 +82,24 @@ public class RegistrarCheckinQrService implements RegistrarCheckinQrPort, Regist
                               VinculoColaboradorRepositoryPort vinculoColaboradorRepository,
                               RegistrarFrequenciaPort registrarFrequenciaPort,
                               Clock clock) {
+        this(tokenSigner, null, inscricaoEventoRepository, inscricaoRepository, atividadeRepository,
+                frequenciaRepository, usuarioRepository, vinculoOrganizadorRepository,
+                vinculoColaboradorRepository, registrarFrequenciaPort, clock);
+    }
+
+    RegistrarCheckinQrService(CheckinQrTokenSignerPort tokenSigner,
+                              EventoRepositoryPort eventoRepository,
+                              InscricaoEventoRepositoryPort inscricaoEventoRepository,
+                              InscricaoRepositoryPort inscricaoRepository,
+                              AtividadeRepositoryPort atividadeRepository,
+                              FrequenciaRepositoryPort frequenciaRepository,
+                              UsuarioRepositoryPort usuarioRepository,
+                              VinculoOrganizadorRepositoryPort vinculoOrganizadorRepository,
+                              VinculoColaboradorRepositoryPort vinculoColaboradorRepository,
+                              RegistrarFrequenciaPort registrarFrequenciaPort,
+                              Clock clock) {
         this.tokenSigner = tokenSigner;
+        this.eventoRepository = eventoRepository;
         this.inscricaoEventoRepository = inscricaoEventoRepository;
         this.inscricaoRepository = inscricaoRepository;
         this.atividadeRepository = atividadeRepository;
@@ -74,6 +109,7 @@ public class RegistrarCheckinQrService implements RegistrarCheckinQrPort, Regist
         this.vinculoColaboradorRepository = vinculoColaboradorRepository;
         this.registrarFrequenciaPort = registrarFrequenciaPort;
         this.clock = clock;
+        this.garantirInscricao = new GarantirInscricaoAtividadeParaPresenca(inscricaoRepository, atividadeRepository);
     }
 
     @Override
@@ -115,65 +151,35 @@ public class RegistrarCheckinQrService implements RegistrarCheckinQrPort, Regist
         }
         Inscricao inscricaoAtividade = inscricaoRepository
                 .buscarAtivaPorInscricaoEventoEAtividade(inscricaoEvento.getId(), idAtividade)
-                .orElseThrow(() -> new RegraNegocioException("O participante não escolheu esta atividade."));
+                .orElse(null);
 
         autorizarResponsavel(idResponsavel, atividade);
         TipoFrequenciaEnum politica = atividade.getTipoFrequencia();
         if (politica == null) {
             throw new RegraNegocioException("A atividade não possui um critério de frequência configurado.");
         }
+        if (inscricaoAtividade == null) {
+            if (eventoRepository == null) {
+                throw new RegraNegocioException("O participante não escolheu esta atividade.");
+            }
+            var evento = eventoRepository.buscarPorId(atividade.getEventoId())
+                    .orElseThrow(() -> new RegraNegocioException("Evento não encontrado."));
+            inscricaoAtividade = garantirInscricao.obter(
+                    inscricaoEvento, evento, atividade, inscricaoEvento.getIdUsuario());
+        }
 
-        String acaoNormalizada = acao == null ? "" : acao.trim().toUpperCase();
         List<Frequencia> marcacoes = frequenciaRepository.listarPorInscricao(
                 converterId(inscricaoAtividade.getId()));
-        String origem;
-        boolean presente = true;
-        if (politica == TipoFrequenciaEnum.MANUAL) {
-            if (!"PRESENTE".equals(acaoNormalizada)) {
-                throw new RegraNegocioException("A equipe de portaria só pode registrar presença. Somente o organizador pode marcar ausência.");
-            }
-            if (marcacoes.stream().anyMatch(f -> "MANUAL".equalsIgnoreCase(f.getTipo())
-                    && List.of("QR_MANUAL", "BUSCA_MANUAL").contains(f.getOrigem().toUpperCase()))) {
-                throw new RegraNegocioException("A presença desta atividade já foi registrada.");
-            }
-            origem = metodoIdentificacao == MetodoIdentificacaoCheckinEnum.QR ? "QR_MANUAL" : "BUSCA_MANUAL";
-            return registrarFrequenciaPort.executar(new ComandoRegistrarFrequencia(
-                    Instant.now(clock),
-                    origem, idResponsavel, presente, inscricaoAtividade.getId(), politica.name()));
-        }
-        if (politica == TipoFrequenciaEnum.CHECKIN) {
-            if (!acaoNormalizada.isEmpty() && !"CHECKIN".equals(acaoNormalizada)) {
-                throw new RegraNegocioException("Para esta atividade, a ação deve ser CHECKIN.");
-            }
-            if (marcacoes.stream().anyMatch(f -> f.isPresente() && "CHECKIN".equalsIgnoreCase(f.getTipo())
-                    && List.of("QR_CHECKIN", "BUSCA_CHECKIN").contains(f.getOrigem().toUpperCase()))) {
-                throw new RegraNegocioException("O check-in desta atividade já foi registrado.");
-            }
-            origem = metodoIdentificacao == MetodoIdentificacaoCheckinEnum.QR ? "QR_CHECKIN" : "BUSCA_CHECKIN";
-        } else {
-            if (!"ENTRADA".equals(acaoNormalizada) && !"SAIDA".equals(acaoNormalizada)) {
-                throw new RegraNegocioException("Escolha ENTRADA ou SAIDA para esta atividade.");
-            }
-            boolean entrada = marcacoes.stream().anyMatch(f -> List.of("QR_ENTRADA", "BUSCA_ENTRADA").contains(f.getOrigem().toUpperCase()));
-            boolean saida = marcacoes.stream().anyMatch(f -> List.of("QR_SAIDA", "BUSCA_SAIDA").contains(f.getOrigem().toUpperCase()));
-            if ("ENTRADA".equals(acaoNormalizada)) {
-                if (entrada) throw new RegraNegocioException("A entrada já foi registrada.");
-                if (saida) throw new RegraNegocioException("Não é possível registrar entrada depois da saída.");
-                origem = metodoIdentificacao == MetodoIdentificacaoCheckinEnum.QR ? "QR_ENTRADA" : "BUSCA_ENTRADA";
-            } else {
-                if (!entrada) throw new RegraNegocioException("Registre a entrada antes da saída.");
-                if (saida) throw new RegraNegocioException("A saída já foi registrada.");
-                origem = metodoIdentificacao == MetodoIdentificacaoCheckinEnum.QR ? "QR_SAIDA" : "BUSCA_SAIDA";
-            }
-        }
+        var marcacao = politica.politica().validarNovaMarcacao(marcacoes, acao,
+                metodoIdentificacao, false);
 
         return registrarFrequenciaPort.executar(new ComandoRegistrarFrequencia(
                 Instant.now(clock),
-                origem,
+                marcacao.origem(),
                 idResponsavel,
-                presente,
+                marcacao.presente(),
                 inscricaoAtividade.getId(),
-                politica.name()
+                marcacao.tipo()
         ));
     }
 

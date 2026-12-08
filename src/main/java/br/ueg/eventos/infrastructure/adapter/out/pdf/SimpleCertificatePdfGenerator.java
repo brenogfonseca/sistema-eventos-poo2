@@ -1,6 +1,7 @@
 package br.ueg.eventos.infrastructure.adapter.out.pdf;
 
 import br.ueg.eventos.application.port.out.CertificadoPdfGeneratorPort;
+import br.ueg.eventos.domain.model.CargaHoraria;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.Charset;
@@ -28,19 +29,36 @@ public final class SimpleCertificatePdfGenerator implements CertificadoPdfGenera
     public byte[] gerarParticipante(String participante, String evento, String resumoFrequencia,
                                     int cargaHorariaMinutos, LocalDateTime emitidoEm) {
         return gerarDocumento(participante, evento, "participou do evento",
-                resumoFrequencia + " Carga horária: " + cargaHoraria(cargaHorariaMinutos) + ".", emitidoEm);
+                resumoFrequencia + " Carga horária: " + CargaHoraria.deMinutos(cargaHorariaMinutos).formatar() + ".", emitidoEm, null);
+    }
+
+    @Override
+    public byte[] gerarParticipante(String participante, String evento, String resumoFrequencia,
+                                    int cargaHorariaMinutos, LocalDateTime emitidoEm, String codigoVerificacao) {
+        return gerarDocumento(participante, evento, "participou do evento",
+                resumoFrequencia + " Carga horária: " + CargaHoraria.deMinutos(cargaHorariaMinutos).formatar() + ".",
+                emitidoEm, codigoVerificacao);
     }
 
     @Override
     public byte[] gerarProgramacao(String nome, String evento, String papel,
                                    int cargaHorariaMinutos, LocalDateTime emitidoEm) {
         String papelLegivel = "PALESTRANTE".equals(papel) ? "palestrante" : "apresentador(a)";
-        String resumo = "com carga horária de " + cargaHoraria(cargaHorariaMinutos) + ".";
-        return gerarDocumento(nome, evento, "atuou como " + papelLegivel + " no evento", resumo, emitidoEm);
+        String resumo = "com carga horária de " + CargaHoraria.deMinutos(cargaHorariaMinutos).formatar() + ".";
+        return gerarDocumento(nome, evento, "atuou como " + papelLegivel + " no evento", resumo, emitidoEm, null);
+    }
+
+    @Override
+    public byte[] gerarProgramacao(String nome, String evento, String papel,
+                                   int cargaHorariaMinutos, LocalDateTime emitidoEm, String codigoVerificacao) {
+        String papelLegivel = "PALESTRANTE".equals(papel) ? "palestrante" : "apresentador(a)";
+        String resumo = "com carga horária de " + CargaHoraria.deMinutos(cargaHorariaMinutos).formatar() + ".";
+        return gerarDocumento(nome, evento, "atuou como " + papelLegivel + " no evento", resumo,
+                emitidoEm, codigoVerificacao);
     }
 
     private byte[] gerarDocumento(String titular, String evento, String participacao,
-                                  String resumo, LocalDateTime emitidoEm) {
+                                  String resumo, LocalDateTime emitidoEm, String codigoVerificacao) {
         String nome = limitar(titular, 100);
         List<String> linhasEvento = quebrar(limitar(evento, 150), 72);
 
@@ -60,6 +78,9 @@ public final class SimpleCertificatePdfGenerator implements CertificadoPdfGenera
         int yResumo = Math.max(150, yEvento - 30);
         texto(pagina, "F1", 14, 95, yResumo, limitar(resumo, 90));
         texto(pagina, "F1", 12, 95, 95, "Emitido em " + emitidoEm.format(DATA) + ".");
+        if (codigoVerificacao != null && !codigoVerificacao.isBlank()) {
+            texto(pagina, "F1", 10, 95, 75, "Código de verificação: " + limitar(codigoVerificacao, 40));
+        }
         pagina.append("0.22 0.36 0.54 RG 1 w 500 115 m 740 115 l S\n");
         texto(pagina, "F1", 10, 550, 96, "Coordenação do evento");
 
@@ -92,12 +113,6 @@ public final class SimpleCertificatePdfGenerator implements CertificadoPdfGenera
         for (int offset : offsets) write(pdf, String.format(Locale.ROOT, "%010d 00000 n \n", offset));
         write(pdf, "trailer\n<< /Size " + (objetos.size() + 1) + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF\n");
         return pdf.toByteArray();
-    }
-
-    private String cargaHoraria(int cargaHorariaMinutos) {
-        int horas = cargaHorariaMinutos / 60;
-        int minutos = cargaHorariaMinutos % 60;
-        return horas + " h" + (minutos == 0 ? "" : " " + minutos + " min");
     }
 
     private void texto(StringBuilder pagina, String fonte, int tamanho, int x, int y, String valor) {

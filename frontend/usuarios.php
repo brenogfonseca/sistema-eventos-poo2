@@ -5,15 +5,15 @@
  * FLUXO DIDÁTICO:
  *   1. Apenas ADMINISTRADOR pode acessar esta página.
  *   2. Busca a lista de todos os usuários: GET /usuarios
- *      — requer header X-Usuario-Id (via headers_autenticados())
+ *      — requer sessão bearer de administrador
  *   3. Exibe em tabela com opções de:
  *      a. Alterar perfil: PATCH /usuarios/{id}/perfil  (novoPerfil)
  *      b. Excluir:        DELETE /usuarios/{id}
  *
  * Endpoints utilizados:
- *   GET    /usuarios             (header: X-Usuario-Id)
+ *   GET    /usuarios             (Authorization: Bearer)
  *   PATCH  /usuarios/{id}/perfil (body: { "novoPerfil": "..." })
- *   DELETE /usuarios/{id}        (header: X-Usuario-Id)
+ *   DELETE /usuarios/{id}        (Authorization: Bearer)
  * ─────────────────────────────────────────────────────────────────────────────
  */
 require_once __DIR__ . '/api_service.php';
@@ -47,7 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'PATCH',
                     "/usuarios/{$idAlvo}/perfil",
                     $dados,
-                    headers_autenticados() // Passa X-Usuario-Id no header
+                    headers_autenticados()
                 );
                 $sucesso = $resultado['erro']
                     ? ''
@@ -59,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // ── Excluir usuário: DELETE /usuarios/{id} ────────────────────────
         case 'excluir':
             if ($idAlvo > 0) {
-                // DELETE não precisa de corpo; apenas o ID na URL e X-Usuario-Id
+                // DELETE não precisa de corpo; a API valida a sessão e o perfil.
                 $resultado = chamar_api(
                     'DELETE',
                     "/usuarios/{$idAlvo}",
@@ -76,7 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // ── Busca lista de usuários na API ────────────────────────────────────────────
-// GET /usuarios — requer que o executor seja ADMINISTRADOR (via X-Usuario-Id)
+// GET /usuarios — requer que o executor seja ADMINISTRADOR.
 $resultado    = chamar_api('GET', '/usuarios', null, headers_autenticados());
 $usuarios     = [];
 $erroListagem = '';
@@ -162,7 +162,6 @@ ob_start();
                                 <select name="novo_perfil"
                                         id="select-perfil-<?= (int)$uid ?>"
                                         style="font-size:0.82rem; padding:0.25rem 0.5rem; border:1px solid #ccc; border-radius:4px;">
-                                    <option value="VISITANTE"     <?= $perfil === 'VISITANTE'     ? 'selected' : '' ?>>Visitante</option>
                                     <option value="USUARIO"       <?= $perfil === 'USUARIO'       ? 'selected' : '' ?>>Usuário</option>
                                     <option value="ADMINISTRADOR" <?= $perfil === 'ADMINISTRADOR' ? 'selected' : '' ?>>Admin</option>
                                 </select>
@@ -178,7 +177,7 @@ ob_start();
                             <?php if (!$ehEu): ?>
                                 <!--
                                     Formulário: DELETE /usuarios/{id}
-                                    Usa X-Usuario-Id no header para identificar o admin.
+                                    Usa a sessão bearer para identificar o admin.
                                 -->
                                 <form method="POST" action="usuarios.php"
                                       id="form-excluir-<?= (int)$uid ?>"

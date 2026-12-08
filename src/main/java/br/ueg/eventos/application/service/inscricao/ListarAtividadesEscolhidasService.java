@@ -4,6 +4,7 @@ import br.ueg.eventos.application.port.in.inscricao.ListarAtividadesEscolhidasPo
 import br.ueg.eventos.application.port.out.InscricaoEventoRepositoryPort;
 import br.ueg.eventos.application.port.out.InscricaoRepositoryPort;
 import br.ueg.eventos.domain.exception.RegraNegocioException;
+import br.ueg.eventos.domain.exception.AcessoNegadoException;
 import br.ueg.eventos.domain.model.Inscricao;
 import java.util.List;
 
@@ -17,7 +18,7 @@ public class ListarAtividadesEscolhidasService implements ListarAtividadesEscolh
     @Override public List<Inscricao> executar(Long idInscricaoEvento, Long idUsuario) {
         if (idInscricaoEvento == null || idInscricaoEvento <= 0) throw new RegraNegocioException("O id da inscrição no evento deve ser válido.");
         var inscricao = eventoRepository.buscarPorId(idInscricaoEvento).orElseThrow(() -> new RegraNegocioException("Inscrição no evento não encontrada."));
-        if (idUsuario == null || !inscricao.getIdUsuario().equals(idUsuario)) throw new RegraNegocioException("Só é permitido consultar as próprias atividades escolhidas.");
+        if (idUsuario == null || !inscricao.getIdUsuario().equals(idUsuario)) throw new AcessoNegadoException("Só é permitido consultar as próprias atividades escolhidas.");
         return atividadeRepository.listarPorInscricaoEvento(idInscricaoEvento);
     }
 }

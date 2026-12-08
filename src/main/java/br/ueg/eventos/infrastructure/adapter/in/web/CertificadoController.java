@@ -2,6 +2,8 @@ package br.ueg.eventos.infrastructure.adapter.in.web;
 
 import br.ueg.eventos.application.port.in.inscricao.EmitirCertificadoPort;
 import br.ueg.eventos.application.port.in.pessoa.EmitirCertificadoProgramacaoPort;
+import br.ueg.eventos.application.port.in.certificado.VerificarCertificadoPort;
+import br.ueg.eventos.application.port.in.certificado.EnviarCertificadoEmailPort;
 import br.ueg.eventos.domain.exception.AcessoNegadoException;
 import br.ueg.eventos.domain.exception.RegraNegocioException;
 import io.javalin.Javalin;
@@ -12,16 +14,35 @@ public final class CertificadoController {
     private final EmitirCertificadoPort emitir;
     private final EmitirCertificadoProgramacaoPort emitirProgramacao;
     private final EventoAuthorization autorizacao;
+    private final VerificarCertificadoPort verificar;
+    private final EnviarCertificadoEmailPort enviarEmail;
 
     public CertificadoController(EmitirCertificadoPort emitir, EventoAuthorization autorizacao) {
-        this(emitir, null, autorizacao);
+        this(emitir, null, null, null, autorizacao);
     }
 
     public CertificadoController(EmitirCertificadoPort emitir,
                                  EmitirCertificadoProgramacaoPort emitirProgramacao,
                                  EventoAuthorization autorizacao) {
+        this(emitir, emitirProgramacao, null, null, autorizacao);
+    }
+
+    public CertificadoController(EmitirCertificadoPort emitir,
+                                 EmitirCertificadoProgramacaoPort emitirProgramacao,
+                                 VerificarCertificadoPort verificar,
+                                 EventoAuthorization autorizacao) {
+        this(emitir, emitirProgramacao, verificar, null, autorizacao);
+    }
+
+    public CertificadoController(EmitirCertificadoPort emitir,
+                                 EmitirCertificadoProgramacaoPort emitirProgramacao,
+                                 VerificarCertificadoPort verificar,
+                                 EnviarCertificadoEmailPort enviarEmail,
+                                 EventoAuthorization autorizacao) {
         this.emitir = emitir;
         this.emitirProgramacao = emitirProgramacao;
+        this.verificar = verificar;
+        this.enviarEmail = enviarEmail;
         this.autorizacao = autorizacao;
     }
 
@@ -29,6 +50,10 @@ public final class CertificadoController {
         app.get("/inscricoes/evento/{id}/certificado.pdf", this::emitir);
         app.get("/eventos/{idEvento}/pessoas-programacao/{idPessoa}/certificado.pdf",
                 this::emitirProgramacao);
+        app.get("/certificados/verificar/{codigo}", this::verificarCertificado);
+        app.post("/inscricoes/evento/{id}/certificado/enviar-email", this::enviarParticipantePorEmail);
+        app.post("/eventos/{idEvento}/pessoas-programacao/{idPessoa}/certificado/enviar-email",
+                this::enviarPessoaPorEmail);
     }
 
     private void emitir(Context ctx) {
@@ -41,9 +66,7 @@ public final class CertificadoController {
                     .result(documento.conteudo());
         } catch (AcessoNegadoException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
-        } catch (NumberFormatException | RegraNegocioException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        }
+        } catch (NumberFormatException | RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void emitirProgramacao(Context ctx) {
@@ -61,8 +84,44 @@ public final class CertificadoController {
                     .result(documento.conteudo());
         } catch (AcessoNegadoException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
-        } catch (NumberFormatException | RegraNegocioException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
+        } catch (NumberFormatException | RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); }
+    }
+
+    private void verificarCertificado(Context ctx) {
+        try {
+            if (verificar == null) throw new IllegalStateException("Verificação de certificados não configurada.");
+            var resultado = verificar.executar(ctx.pathParam("codigo"));
+            if (resultado.isEmpty()) {
+                ctx.status(HttpStatus.NOT_FOUND).json(java.util.Map.of("erro", "Código de certificado não encontrado."));
+                return;
+            }
+            ctx.status(HttpStatus.OK).json(resultado.get());
+        } catch (RegraNegocioException e) {
+            ctx.status(HttpStatus.BAD_REQUEST).json(java.util.Map.of("erro", e.getMessage()));
         }
+    }
+
+    private void enviarParticipantePorEmail(Context ctx) {
+        try {
+            if (enviarEmail == null) throw new IllegalStateException("Envio de certificados por e-mail não configurado.");
+            long idInscricao = Long.parseLong(ctx.pathParam("id"));
+            int idUsuario = autorizacao.usuarioAutenticado(ctx);
+            ctx.status(HttpStatus.OK).json(enviarEmail.enviarParticipante(idInscricao, (long) idUsuario));
+        } catch (AcessoNegadoException e) {
+            ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
+        } catch (NumberFormatException | RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); }
+    }
+
+    private void enviarPessoaPorEmail(Context ctx) {
+        try {
+            if (enviarEmail == null) throw new IllegalStateException("Envio de certificados por e-mail não configurado.");
+            long idEvento = Long.parseLong(ctx.pathParam("idEvento"));
+            long idPessoa = Long.parseLong(ctx.pathParam("idPessoa"));
+            autorizacao.exigirGerenciadorDoEvento(ctx, idEvento);
+            ctx.status(HttpStatus.OK).json(enviarEmail.enviarPessoaProgramacao(
+                    idEvento, idPessoa, ctx.queryParam("papel")));
+        } catch (AcessoNegadoException e) {
+            ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
+        } catch (NumberFormatException | RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); }
     }
 }

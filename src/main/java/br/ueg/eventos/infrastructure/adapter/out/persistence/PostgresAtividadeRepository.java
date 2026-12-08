@@ -31,6 +31,7 @@ public class PostgresAtividadeRepository implements AtividadeRepositoryPort {
                 data,
                 controla_vagas,
                 vagas,
+                capacidade_total,
                 tipo,
                 tipo_frequencia,
                 trilha_id,
@@ -39,7 +40,7 @@ public class PostgresAtividadeRepository implements AtividadeRepositoryPort {
                 categoria_id,
                 descricao,
                 metodo_identificacao_checkin
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
     private static final String UPDATE = """
@@ -53,6 +54,7 @@ public class PostgresAtividadeRepository implements AtividadeRepositoryPort {
                 data = ?,
                 controla_vagas = ?,
                 vagas = ?,
+                capacidade_total = ?,
                 tipo = ?,
                 tipo_frequencia = ?,
                 trilha_id = ?,
@@ -121,10 +123,11 @@ public class PostgresAtividadeRepository implements AtividadeRepositoryPort {
         }
 
         String sql = """
-                SELECT *
-                FROM atividades
-                WHERE evento_id = ?
-                ORDER BY data, hora_inicio, id
+                SELECT a.*, c.nome AS categoria_nome
+                FROM atividades a
+                LEFT JOIN categorias c ON c.id = a.categoria_id
+                WHERE a.evento_id = ?
+                ORDER BY a.data, a.hora_inicio, a.id
                 """;
 
         try (Connection connection = connectionFactory.abrirConexao();
@@ -149,9 +152,29 @@ public class PostgresAtividadeRepository implements AtividadeRepositoryPort {
     }
 
     @Override
+    public List<Atividade> listarPorEventos(List<Long> idsEventos) {
+        if (idsEventos == null || idsEventos.isEmpty()) return List.of();
+        String marcadores = String.join(",", java.util.Collections.nCopies(idsEventos.size(), "?"));
+        String sql = "SELECT a.*, c.nome AS categoria_nome FROM atividades a "
+                + "LEFT JOIN categorias c ON c.id = a.categoria_id WHERE a.evento_id IN (" + marcadores + ") "
+                + "ORDER BY a.data, a.hora_inicio, a.id";
+        try (Connection connection = connectionFactory.abrirConexao();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            for (int i = 0; i < idsEventos.size(); i++) statement.setLong(i + 1, idsEventos.get(i));
+            try (ResultSet rs = statement.executeQuery()) {
+                List<Atividade> resultado = new ArrayList<>();
+                while (rs.next()) resultado.add(mapearAtividade(rs));
+                return resultado;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Erro ao consultar a programação pública no PostgreSQL.", e);
+        }
+    }
+
+    @Override
     public List<Atividade> listarPorLocal(Long idLocal) {
         if (idLocal == null || idLocal <= 0) return List.of();
-        String sql = "SELECT * FROM atividades WHERE local_id = ? ORDER BY data, hora_inicio, id";
+        String sql = "SELECT a.*, c.nome AS categoria_nome FROM atividades a LEFT JOIN categorias c ON c.id = a.categoria_id WHERE a.local_id = ? ORDER BY a.data, a.hora_inicio, a.id";
         try (Connection connection = connectionFactory.abrirConexao();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setLong(1, idLocal);
@@ -209,10 +232,13 @@ public class PostgresAtividadeRepository implements AtividadeRepositoryPort {
     public void liberarVaga(Long id) {
         try (Connection connection = connectionFactory.abrirConexao();
              PreparedStatement statement = connection.prepareStatement(
-                     "UPDATE atividades SET vagas = vagas + 1 WHERE id = ? AND controla_vagas = 1")) {
+                     "UPDATE atividades SET vagas = vagas + 1 WHERE id = ? AND controla_vagas = 1 AND vagas < capacidade_total")) {
             statement.setLong(1, id);
-            if (statement.executeUpdate() == 0 && buscarPorId(id).isEmpty()) {
-                throw new IllegalStateException("Atividade não encontrada.");
+            if (statement.executeUpdate() == 0) {
+                Atividade atividade = buscarPorId(id)
+                        .orElseThrow(() -> new IllegalStateException("Atividade não encontrada."));
+                if (!atividade.isControlaVagas()) return;
+                throw new IllegalStateException("Não é possível liberar vaga acima da capacidade total da atividade.");
             }
         } catch (SQLException e) {
             throw new IllegalStateException("Erro ao liberar vaga na atividade.", e);
@@ -250,7 +276,7 @@ public class PostgresAtividadeRepository implements AtividadeRepositoryPort {
             Atividade atividade) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(UPDATE)) {
             preencherParametros(statement, atividade, connection);
-            statement.setLong(18, atividade.getId());
+            statement.setLong(19, atividade.getId());
 
             if (statement.executeUpdate() == 0) {
                 throw new SQLException(
@@ -287,36 +313,37 @@ public class PostgresAtividadeRepository implements AtividadeRepositoryPort {
         statement.setString(7, atividade.getData().toString());
         statement.setInt(8, atividade.isControlaVagas() ? 1 : 0);
         statement.setInt(9, atividade.getVagas());
-        statement.setString(10, atividade.getTipo());
+        statement.setInt(10, atividade.getCapacidadeTotal());
+        statement.setString(11, atividade.getTipo());
 
         TipoFrequenciaEnum tipoFrequencia = atividade.getTipoFrequencia();
         if (tipoFrequencia == null) {
-            statement.setNull(11, java.sql.Types.VARCHAR);
+            statement.setNull(12, java.sql.Types.VARCHAR);
         } else {
-            statement.setString(11, tipoFrequencia.name());
+            statement.setString(12, tipoFrequencia.name());
         }
 
         Trilha trilha = atividade.getTrilha();
         Long idTrilha = trilha == null || trilha.getNome() == null || trilha.getNome().isBlank()
                 ? null : buscarOuCriarTrilha(connection, atividade.getEventoId(), trilha.getNome().trim());
         if (trilha == null) {
-            statement.setNull(12, java.sql.Types.INTEGER);
-            statement.setNull(13, java.sql.Types.VARCHAR);
-            statement.setNull(14, java.sql.Types.INTEGER);
-        } else {
-            if (idTrilha == null) statement.setNull(12, java.sql.Types.INTEGER);
-            else statement.setLong(12, idTrilha);
-            statement.setString(13, trilha.getNome());
-            if (idTrilha == null) statement.setNull(14, java.sql.Types.INTEGER);
-            else statement.setLong(14, idTrilha);
-        }
-        if (atividade.getTipo() == null || atividade.getTipo().isBlank()) {
+            statement.setNull(13, java.sql.Types.INTEGER);
+            statement.setNull(14, java.sql.Types.VARCHAR);
             statement.setNull(15, java.sql.Types.INTEGER);
         } else {
-            statement.setLong(15, buscarOuCriarCategoria(connection, atividade.getEventoId(), atividade.getTipo().trim()));
+            if (idTrilha == null) statement.setNull(13, java.sql.Types.INTEGER);
+            else statement.setLong(13, idTrilha);
+            statement.setString(14, trilha.getNome());
+            if (idTrilha == null) statement.setNull(15, java.sql.Types.INTEGER);
+            else statement.setLong(15, idTrilha);
         }
-        statement.setString(16, atividade.getDescricao());
-        statement.setString(17, atividade.getMetodoIdentificacaoCheckin().name());
+        if (atividade.getCategoria() == null || atividade.getCategoria().isBlank()) {
+            statement.setNull(16, java.sql.Types.INTEGER);
+        } else {
+            statement.setLong(16, buscarOuCriarCategoria(connection, atividade.getEventoId(), atividade.getCategoria().trim()));
+        }
+        statement.setString(17, atividade.getDescricao());
+        statement.setString(18, atividade.getMetodoIdentificacaoCheckin().name());
     }
 
     private String buscarNomeLocal(Connection connection, Long idLocal) throws SQLException {
@@ -373,7 +400,7 @@ public class PostgresAtividadeRepository implements AtividadeRepositoryPort {
     private Optional<Atividade> buscarPorId(
             Connection connection,
             Long id) throws SQLException {
-        String sql = "SELECT * FROM atividades WHERE id = ?";
+        String sql = "SELECT a.*, c.nome AS categoria_nome FROM atividades a LEFT JOIN categorias c ON c.id = a.categoria_id WHERE a.id = ?";
 
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setLong(1, id);
@@ -417,6 +444,7 @@ public class PostgresAtividadeRepository implements AtividadeRepositoryPort {
                 LocalTime.parse(resultSet.getString("hora_fim")),
                 LocalDate.parse(resultSet.getString("data")),
                 resultSet.getInt("controla_vagas") == 1,
+                resultSet.getInt("capacidade_total"),
                 resultSet.getInt("vagas"),
                 resultSet.getString("tipo"),
                 tipoFrequencia,
@@ -424,6 +452,7 @@ public class PostgresAtividadeRepository implements AtividadeRepositoryPort {
                 MetodoIdentificacaoCheckinEnum.valueOf(resultSet.getString("metodo_identificacao_checkin"))
         );
         atividade.alterarDescricao(resultSet.getString("descricao"));
+        atividade.alterarCategoria(resultSet.getString("categoria_nome"));
         return atividade;
     }
 }

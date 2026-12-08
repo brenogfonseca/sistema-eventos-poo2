@@ -69,19 +69,13 @@ public class LocalController {
             Local localCriado = cadastrarLocalPort.executar(comando);
             ctx.status(HttpStatus.CREATED).json(localCriado);
 
-        } catch (RegraNegocioException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno: " + e.getMessage());
-        }
+        } catch (RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void listarLocais(Context ctx) {
         try {
             ctx.status(HttpStatus.OK).json(listarLocaisPort.executar());
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno: " + e.getMessage());
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void buscarLocalPorId(Context ctx) {
@@ -93,9 +87,7 @@ public class LocalController {
             ctx.status(HttpStatus.NOT_FOUND).result(e.getMessage());
         } catch (NumberFormatException e) {
             ctx.status(HttpStatus.BAD_REQUEST).result("ID inválido");
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno: " + e.getMessage());
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void alterarLocal(Context ctx) {
@@ -108,13 +100,9 @@ public class LocalController {
 
             ctx.status(HttpStatus.OK).json(localAlterado);
 
-        } catch (RegraNegocioException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (NumberFormatException e) {
+        } catch (RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); } catch (NumberFormatException e) {
             ctx.status(HttpStatus.BAD_REQUEST).result("ID inválido");
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno: " + e.getMessage());
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void deletarLocal(Context ctx) {
@@ -126,8 +114,6 @@ public class LocalController {
             ctx.status(HttpStatus.NOT_FOUND).result(e.getMessage());
         } catch (NumberFormatException e) {
             ctx.status(HttpStatus.BAD_REQUEST).result("ID inválido");
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno: " + e.getMessage());
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 }

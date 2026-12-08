@@ -401,6 +401,9 @@ img {
 .badge-usuario    { background: #e6fcf5; color: #0b7a45; }
 .badge-visitante  { background: #fff4e6; color: #c76a00; }
 .badge-ativo      { background: #e6fcf5; color: #0b7a45; }
+.badge-publicado  { background: #e6fcf5; color: #0b7a45; }
+.badge-encerrado  { background: #e3f0ff; color: #1864ab; }
+.badge-rascunho   { background: #fff4e6; color: #c76a00; }
 .badge-cancelado  { background: #fff5f5; color: #c92a2a; }
 
 /* ── 11. Página de Login/Cadastro (layout centralizado) ─────────────────────── */
@@ -541,6 +544,17 @@ img {
 .flex-wrap   { flex-wrap: wrap; }
 .align-center { align-items: center; }
 .justify-between { justify-content: space-between; }
+.d-none { display: none !important; }
+.d-block { display: block; }
+.inline-form { display: inline-flex; gap: 0.4rem; align-items: center; }
+.acoes-painel { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
+.speaker-card { display: flex; gap: var(--espaco-sm); align-items: flex-start; padding: var(--espaco-sm); border: 1px solid var(--borda); border-radius: var(--raio-borda); }
+.speaker-avatar { width: 3rem; height: 3rem; flex: 0 0 3rem; border-radius: 50%; object-fit: cover; background: #e6eaf4; }
+.qr-inscricao { display: block; width: min(80vw, 280px); height: auto; margin: 1rem auto; image-rendering: pixelated; }
+.linha-programacao.conflito-horario { outline: 2px solid #d9480f; outline-offset: -2px; background: #fff4e6; }
+.lista-equipe { list-style: none; padding: 0; }
+.lista-equipe li { padding: .75rem 0; border-bottom: 1px solid var(--borda); gap: 1rem; }
+.link-button { border: 0; padding: 0; background: transparent; color: var(--cor-primaria); text-decoration: underline; cursor: pointer; font: inherit; }
 
 /* ── 16. Responsividade ──────────────────────────────────────────────────────── */
 @media (max-width: 768px) {

@@ -13,13 +13,13 @@ public class PostgresQuestionarioRepository extends PostgresRepositorySupport
         implements QuestionarioRepositoryPort {
 
     private static final String INSERT = """
-            INSERT INTO questionarios (atividade_id, titulo, anonimo, publicado)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO questionarios (atividade_id, titulo, anonimo, publicado, permite_edicao)
+            VALUES (?, ?, ?, ?, ?)
             """;
 
     private static final String UPDATE = """
             UPDATE questionarios
-            SET atividade_id = ?, titulo = ?, anonimo = ?, publicado = ?
+            SET atividade_id = ?, titulo = ?, anonimo = ?, publicado = ?, permite_edicao = ?
             WHERE id = ?
             """;
 
@@ -53,7 +53,7 @@ public class PostgresQuestionarioRepository extends PostgresRepositorySupport
             try (PreparedStatement statement =
                          connection.prepareStatement(UPDATE)) {
                 preencherParametros(statement, questionario);
-                statement.setInt(5, questionario.getId());
+                statement.setInt(6, questionario.getId());
                 if (statement.executeUpdate() == 0) {
                     throw new SQLException(
                             "Não existe questionário com id "
@@ -146,6 +146,7 @@ public class PostgresQuestionarioRepository extends PostgresRepositorySupport
         statement.setString(2, questionario.getTitulo());
         statement.setInt(3, questionario.isAnonimo() ? 1 : 0);
         statement.setInt(4, questionario.isPublicado() ? 1 : 0);
+        statement.setInt(5, questionario.isPermiteEdicao() ? 1 : 0);
     }
 
     private Questionario mapearQuestionario(ResultSet resultSet)
@@ -155,7 +156,8 @@ public class PostgresQuestionarioRepository extends PostgresRepositorySupport
                 resultSet.getInt("atividade_id"),
                 resultSet.getString("titulo"),
                 resultSet.getInt("anonimo") == 1,
-                resultSet.getInt("publicado") == 1
+                resultSet.getInt("publicado") == 1,
+                resultSet.getInt("permite_edicao") == 1
         );
     }
 }

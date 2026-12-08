@@ -15,6 +15,7 @@ import br.ueg.eventos.application.port.in.usuario.DeletarUsuarioPort;
 import br.ueg.eventos.application.port.in.usuario.DeletarUsuarioPort.ComandoDeletarUsuario;
 import br.ueg.eventos.application.port.in.usuario.ListarUsuariosPort;
 import br.ueg.eventos.application.port.in.usuario.ListarUsuariosPort.ComandoListarUsuarios;
+import br.ueg.eventos.domain.exception.AcessoNegadoException;
 import br.ueg.eventos.domain.exception.RegraNegocioException;
 import br.ueg.eventos.domain.model.Perfil;
 import br.ueg.eventos.domain.model.Usuario;
@@ -29,15 +30,13 @@ import java.util.stream.Collectors;
  * Adaptador de entrada (lado web): traduz requisições HTTP em comandos
  * para os ports de entrada do caso de uso de Usuario.
  *
- * <p>Controle de acesso por perfil é implementado via header {@code X-Usuario-Id},
- * que identifica o usuário logado que está realizando a requisição.</p>
+ * <p>Controle de acesso é aplicado pela sessão Bearer validada antes da rota;
+ * o identificador autenticado chega pelo atributo interno do contexto HTTP.</p>
  *
  * <p>Este controller NÃO contém lógica de negócio — toda validação de permissão
  * ocorre nos services ou no próprio domínio.</p>
  */
 public class UsuarioController {
-
-    private static final String HEADER_EXECUTOR_ID = "X-Usuario-Id";
 
     private final CadastrarUsuarioPort cadastrarUsuarioPort;
     private final BuscarUsuarioPorEmailPort buscarUsuarioPorEmailPort;
@@ -71,7 +70,7 @@ public class UsuarioController {
         // Rota pública: qualquer um pode se cadastrar
         app.post("/usuarios", this::cadastrarUsuario);
 
-        // Rotas autenticadas (exigem X-Usuario-Id no header)
+        // Rotas autenticadas (exigem sessão Bearer validada pelo filtro)
         app.get("/usuarios", this::listarUsuarios);
         app.get("/usuarios/{id}", this::buscarPorId);
         app.put("/usuarios/{id}/dados", this::alterarDados);
@@ -95,6 +94,7 @@ public class UsuarioController {
     static class AlterarDadosRequest {
         public String novoNome;
         public String novoEmail;
+        public String novoCpf;
     }
 
     static class AlterarSenhaRequest {
@@ -120,14 +120,12 @@ public class UsuarioController {
 
             ctx.status(HttpStatus.CREATED).json(new UsuarioResponse(criado));
 
-        } catch (RegraNegocioException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (IllegalArgumentException e) {
+        } catch (AcessoNegadoException e) {
+            ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
+        } catch (RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); } catch (IllegalArgumentException e) {
             ctx.status(HttpStatus.BAD_REQUEST).result(
                     "Perfil inválido. Valores aceitos: VISITANTE, USUARIO, ADMINISTRADOR.");
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno: " + e.getMessage());
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     /** GET /usuarios — apenas ADMINISTRADOR. */
@@ -143,14 +141,13 @@ public class UsuarioController {
 
             ctx.status(HttpStatus.OK).json(resposta);
 
+        } catch (AcessoNegadoException e) {
+            ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
         } catch (RegraNegocioException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
         } catch (IllegalArgumentException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(
-                    "Header X-Usuario-Id deve ser um número inteiro válido.");
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno: " + e.getMessage());
-        }
+            ctx.status(HttpStatus.BAD_REQUEST).result("Os dados enviados são inválidos.");
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     /** GET /usuarios/{id} — ADMINISTRADOR ou o próprio usuário. */
@@ -164,13 +161,13 @@ public class UsuarioController {
 
             ctx.status(HttpStatus.OK).json(new UsuarioResponse(usuario));
 
+        } catch (AcessoNegadoException e) {
+            ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
         } catch (RegraNegocioException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
         } catch (NumberFormatException e) {
             ctx.status(HttpStatus.BAD_REQUEST).result("O id deve ser um número inteiro válido.");
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno: " + e.getMessage());
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     /** GET /usuarios/email/{email} — ADMINISTRADOR. */
@@ -186,9 +183,7 @@ public class UsuarioController {
 
         } catch (RegraNegocioException e) {
             ctx.status(HttpStatus.NOT_FOUND).result(e.getMessage());
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno: " + e.getMessage());
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     /** PUT /usuarios/{id}/dados — ADMINISTRADOR ou o próprio usuário. */
@@ -201,17 +196,15 @@ public class UsuarioController {
             AlterarDadosRequest req = ctx.bodyAsClass(AlterarDadosRequest.class);
 
             Usuario atualizado = alterarDadosUsuarioPort.executar(
-                    new ComandoAlterarDados(idExecutor, idAlvo, req.novoNome, req.novoEmail));
+                    new ComandoAlterarDados(idExecutor, idAlvo, req.novoNome, req.novoEmail, req.novoCpf));
 
             ctx.status(HttpStatus.OK).json(new UsuarioResponse(atualizado));
 
-        } catch (RegraNegocioException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (NumberFormatException e) {
+        } catch (AcessoNegadoException e) {
+            ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
+        } catch (RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); } catch (NumberFormatException e) {
             ctx.status(HttpStatus.BAD_REQUEST).result("O id deve ser um número inteiro válido.");
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno: " + e.getMessage());
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     /** PATCH /usuarios/{id}/senha — ADMINISTRADOR ou o próprio usuário. */
@@ -228,13 +221,11 @@ public class UsuarioController {
 
             ctx.status(HttpStatus.OK).json(new UsuarioResponse(atualizado));
 
-        } catch (RegraNegocioException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (NumberFormatException e) {
+        } catch (AcessoNegadoException e) {
+            ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
+        } catch (RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); } catch (NumberFormatException e) {
             ctx.status(HttpStatus.BAD_REQUEST).result("O id deve ser um número inteiro válido.");
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno: " + e.getMessage());
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     /** PATCH /usuarios/{id}/perfil — apenas ADMINISTRADOR. */
@@ -252,14 +243,12 @@ public class UsuarioController {
 
             ctx.status(HttpStatus.OK).json(new UsuarioResponse(atualizado));
 
-        } catch (RegraNegocioException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (IllegalArgumentException e) {
+        } catch (AcessoNegadoException e) {
+            ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
+        } catch (RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); } catch (IllegalArgumentException e) {
             ctx.status(HttpStatus.BAD_REQUEST).result(
                     "Perfil inválido. Valores aceitos: VISITANTE, USUARIO, ADMINISTRADOR.");
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno: " + e.getMessage());
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     /** DELETE /usuarios/{id} — apenas ADMINISTRADOR. */
@@ -272,13 +261,13 @@ public class UsuarioController {
 
             ctx.status(HttpStatus.NO_CONTENT);
 
+        } catch (AcessoNegadoException e) {
+            ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
         } catch (RegraNegocioException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
         } catch (NumberFormatException e) {
             ctx.status(HttpStatus.BAD_REQUEST).result("O id deve ser um número inteiro válido.");
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno: " + e.getMessage());
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     // =========================================================================
@@ -286,24 +275,18 @@ public class UsuarioController {
     // =========================================================================
 
     /**
-     * Extrai o id do executor do header {@code X-Usuario-Id}.
-     * Lança {@link IllegalArgumentException} se o header estiver ausente ou inválido.
+     * Extrai o identificador validado pelo filtro de autenticação Bearer.
      */
     private Integer extrairIdExecutor(Context ctx) {
-        String headerValue = ctx.header(HEADER_EXECUTOR_ID);
-        if (headerValue == null || headerValue.isBlank()) {
-            throw new RegraNegocioException(
-                    "Header '" + HEADER_EXECUTOR_ID + "' é obrigatório para esta operação.");
-        }
-        return Integer.parseInt(headerValue.trim());
+        Integer id = ctx.attribute(BearerAuthenticationFilter.ATTRIBUTE_USER_ID);
+        if (id == null || id <= 0) throw new AcessoNegadoException("Sessão autenticada obrigatória.");
+        return id;
     }
 
     /** Interrompe o handler com 400 se o corpo da requisição estiver vazio. */
     private void exigirCorpoNaoVazio(Context ctx, String exemplo) {
         if (ctx.body().isEmpty()) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(
-                    "O corpo da requisição está vazio. Informe: " + exemplo);
-            throw new IllegalStateException("Corpo vazio — resposta já enviada.");
+            throw new RegraNegocioException("O corpo da requisição está vazio. Informe: " + exemplo);
         }
     }
 
@@ -324,12 +307,14 @@ public class UsuarioController {
         public final String nome;
         public final String email;
         public final String perfil;
+        public final String cpfMascarado;
 
         UsuarioResponse(Usuario usuario) {
             this.id = usuario.getId();
             this.nome = usuario.getNome();
             this.email = usuario.getEmail();
             this.perfil = usuario.getPerfil().name();
+            this.cpfMascarado = usuario.getCpfMascarado();
             // senhaHash é deliberadamente omitido da resposta
         }
     }

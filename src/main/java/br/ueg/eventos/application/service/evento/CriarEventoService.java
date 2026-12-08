@@ -8,7 +8,6 @@ import br.ueg.eventos.domain.model.Periodo;
 import br.ueg.eventos.domain.model.VinculoOrganizador;
 import br.ueg.eventos.domain.exception.RegraNegocioException;
 
-import java.util.List;
 
 public class CriarEventoService implements CriarEventoPort {
 
@@ -31,17 +30,9 @@ public class CriarEventoService implements CriarEventoPort {
     public Evento executar(ComandoCriarEvento comando) {
         Periodo periodo = new Periodo(comando.inicio, comando.fim);
 
-        List<Evento> eventosExistentes = eventoRepository.listarTodos();
-        for (Evento e : eventosExistentes) {
-            // Apenas verifica conflito com eventos ativos
-            if (!e.isDeletado() && !"CANCELADO".equals(e.getStatus())
-                    && e.getPeriodo().conflitaCom(periodo)) {
-                throw new RegraNegocioException("Já existe um evento marcado para este período.");
-            }
-        }
-
         Evento evento = new Evento(comando.titulo, comando.descricao, periodo, comando.capacidade);
         evento.configurarPublicacao(comando.modalidade, comando.status, comando.fusoHorario);
+        evento.configurarModoInscricao(comando.modoInscricao, comando.controlaVagasEvento);
         evento.configurarPrazoCancelamento(comando.prazoCancelamento);
         if (comando.certificado) {
             evento.configurarPoliticaCertificado(comando.criterioFrequenciaCertificado,

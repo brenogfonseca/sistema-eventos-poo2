@@ -125,6 +125,42 @@ public class PostgresFrequenciaRepository extends PostgresRepositorySupport
         }
     }
 
+    @Override
+    public List<Frequencia> listarPorInscricoes(List<Integer> idsInscricoes) {
+        if (idsInscricoes == null || idsInscricoes.isEmpty()) return List.of();
+        List<Integer> ids = idsInscricoes.stream().filter(id -> id != null && id > 0).distinct().toList();
+        if (ids.isEmpty()) return List.of();
+        String marcadores = String.join(",", java.util.Collections.nCopies(ids.size(), "?"));
+        String sql = "SELECT * FROM frequencias WHERE inscricao_id IN (" + marcadores + ") ORDER BY data_hora, id";
+        try (Connection connection = connectionFactory.abrirConexao();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            for (int i = 0; i < ids.size(); i++) statement.setInt(i + 1, ids.get(i));
+            try (ResultSet resultSet = statement.executeQuery()) {
+                List<Frequencia> frequencias = new ArrayList<>();
+                while (resultSet.next()) frequencias.add(mapearFrequencia(resultSet));
+                return frequencias;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Erro ao listar frequências de várias inscrições no PostgreSQL.", e);
+        }
+    }
+
+    @Override
+    public boolean existemPorInscricoes(List<Integer> idsInscricoes) {
+        if (idsInscricoes == null || idsInscricoes.isEmpty()) return false;
+        List<Integer> ids = idsInscricoes.stream().filter(id -> id != null && id > 0).distinct().toList();
+        if (ids.isEmpty()) return false;
+        String marcadores = String.join(",", java.util.Collections.nCopies(ids.size(), "?"));
+        String sql = "SELECT EXISTS (SELECT 1 FROM frequencias WHERE inscricao_id IN (" + marcadores + "))";
+        try (Connection connection = connectionFactory.abrirConexao();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            for (int i = 0; i < ids.size(); i++) statement.setInt(i + 1, ids.get(i));
+            try (ResultSet rs = statement.executeQuery()) { return rs.next() && rs.getBoolean(1); }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Não foi possível verificar o histórico de frequência da atividade.", e);
+        }
+    }
+
     private Optional<Frequencia> buscarPorId(
             Connection connection,
             Integer id) throws SQLException {

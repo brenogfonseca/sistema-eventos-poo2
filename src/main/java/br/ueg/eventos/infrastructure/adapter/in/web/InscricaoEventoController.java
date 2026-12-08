@@ -7,6 +7,7 @@ import br.ueg.eventos.application.port.in.inscricao.ListarAtividadesEscolhidasPo
 import br.ueg.eventos.application.port.in.inscricao.ListarInscricoesEventoPorUsuarioPort;
 import br.ueg.eventos.application.port.in.inscricao.SelecionarAtividadesPort;
 import br.ueg.eventos.domain.exception.RegraNegocioException;
+import br.ueg.eventos.domain.exception.AcessoNegadoException;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
@@ -50,8 +51,8 @@ public class InscricaoEventoController {
         try {
             InscreverRequest request = ctx.bodyAsClass(InscreverRequest.class);
             ctx.status(HttpStatus.CREATED).json(inscreverPort.executar(request.idEvento, idUsuario(ctx).longValue()));
-        } catch (RegraNegocioException e) { ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage()); }
-        catch (Exception e) { ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno ao inscrever no evento."); }
+        } catch (RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); }
+        catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void listarPorUsuario(Context ctx) {
@@ -59,8 +60,8 @@ public class InscricaoEventoController {
             long idUsuario = Long.parseLong(ctx.pathParam("idUsuario"));
             if (idUsuario != idUsuario(ctx)) { ctx.status(HttpStatus.FORBIDDEN).result("Só é permitido consultar as próprias inscrições."); return; }
             ctx.status(HttpStatus.OK).json(listarPort.executar(idUsuario));
-        } catch (RegraNegocioException | NumberFormatException e) { ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage()); }
-        catch (Exception e) { ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno ao listar inscrições."); }
+        } catch (RegraNegocioException | NumberFormatException e) { ApiExceptionHandler.responder(e, ctx); }
+        catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void selecionarAtividades(Context ctx) {
@@ -68,24 +69,24 @@ public class InscricaoEventoController {
             long id = Long.parseLong(ctx.pathParam("id"));
             SelecionarRequest request = ctx.bodyAsClass(SelecionarRequest.class);
             ctx.status(HttpStatus.OK).json(selecionarPort.executar(id, (long) idUsuario(ctx), request.idsAtividades));
-        } catch (RegraNegocioException | NumberFormatException e) { ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage()); }
-        catch (Exception e) { ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno ao escolher atividades."); }
+        } catch (RegraNegocioException | NumberFormatException e) { ApiExceptionHandler.responder(e, ctx); }
+        catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void listarAtividades(Context ctx) {
         try {
             long id = Long.parseLong(ctx.pathParam("id"));
             ctx.status(HttpStatus.OK).json(listarAtividadesPort.executar(id, (long) idUsuario(ctx)));
-        } catch (RegraNegocioException | NumberFormatException e) { ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage()); }
-        catch (Exception e) { ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno ao listar atividades escolhidas."); }
+        } catch (RegraNegocioException | NumberFormatException e) { ApiExceptionHandler.responder(e, ctx); }
+        catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void calcularFrequencia(Context ctx) {
         try {
             long id = Long.parseLong(ctx.pathParam("id"));
             ctx.status(HttpStatus.OK).json(calcularFrequenciaPort.executar(id, (long) idUsuario(ctx)));
-        } catch (RegraNegocioException | NumberFormatException e) { ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage()); }
-        catch (Exception e) { ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno ao calcular frequência."); }
+        } catch (RegraNegocioException | NumberFormatException e) { ApiExceptionHandler.responder(e, ctx); }
+        catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void cancelar(Context ctx) {
@@ -93,15 +94,13 @@ public class InscricaoEventoController {
             long id = Long.parseLong(ctx.pathParam("id"));
             cancelarPort.executar(id, (long) idUsuario(ctx));
             ctx.status(HttpStatus.NO_CONTENT);
-        } catch (RegraNegocioException | NumberFormatException e) { ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage()); }
-        catch (Exception e) { ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno ao cancelar inscrição."); }
+        } catch (RegraNegocioException | NumberFormatException e) { ApiExceptionHandler.responder(e, ctx); }
+        catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private Integer idUsuario(Context ctx) {
-        try {
-            int id = Integer.parseInt(ctx.header("X-Usuario-Id"));
-            if (id <= 0) throw new NumberFormatException();
-            return id;
-        } catch (Exception e) { throw new RegraNegocioException("Usuário autenticado obrigatório no cabeçalho X-Usuario-Id."); }
+        Integer id = ctx.attribute(BearerAuthenticationFilter.ATTRIBUTE_USER_ID);
+        if (id == null || id <= 0) throw new AcessoNegadoException("Sessão autenticada obrigatória.");
+        return id;
     }
 }

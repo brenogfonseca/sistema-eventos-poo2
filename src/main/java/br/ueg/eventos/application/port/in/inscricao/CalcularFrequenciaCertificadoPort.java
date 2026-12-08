@@ -14,12 +14,23 @@ public interface CalcularFrequenciaCertificadoPort {
         public final long minutosPresentes;
         public final long minutosTotais;
         public final boolean elegivel;
+        public final String motivoInelegibilidade;
 
         public Resultado(boolean certificadoHabilitado, int frequenciaMinima,
                          String criterioFrequencia, int frequenciaMinimaMinutos,
                          String modoCargaHoraria, long cargaHorariaCertificadoMinutos,
                          double percentualFrequencia, long minutosPresentes,
                          long minutosTotais, boolean elegivel) {
+            this(certificadoHabilitado, frequenciaMinima, criterioFrequencia, frequenciaMinimaMinutos,
+                    modoCargaHoraria, cargaHorariaCertificadoMinutos, percentualFrequencia,
+                    minutosPresentes, minutosTotais, elegivel, null);
+        }
+
+        public Resultado(boolean certificadoHabilitado, int frequenciaMinima,
+                         String criterioFrequencia, int frequenciaMinimaMinutos,
+                         String modoCargaHoraria, long cargaHorariaCertificadoMinutos,
+                         double percentualFrequencia, long minutosPresentes,
+                         long minutosTotais, boolean elegivel, String motivoInelegibilidade) {
             this.certificadoHabilitado = certificadoHabilitado;
             this.frequenciaMinima = frequenciaMinima;
             this.criterioFrequencia = criterioFrequencia;
@@ -30,6 +41,7 @@ public interface CalcularFrequenciaCertificadoPort {
             this.minutosPresentes = minutosPresentes;
             this.minutosTotais = minutosTotais;
             this.elegivel = elegivel;
+            this.motivoInelegibilidade = motivoInelegibilidade;
         }
     }
 }

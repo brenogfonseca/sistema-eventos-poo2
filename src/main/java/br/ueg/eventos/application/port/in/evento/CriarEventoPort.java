@@ -23,6 +23,8 @@ public interface CriarEventoPort {
         public final int frequenciaMinimaMinutos;
         public final String modoCargaHorariaCertificado;
         public final int cargaHorariaFixaMinutos;
+        public final String modoInscricao;
+        public final boolean controlaVagasEvento;
 
         // Construtor original para compatibilidade
         public ComandoCriarEvento(String titulo, String descricao, LocalDateTime inicio, LocalDateTime fim, int capacidade) {
@@ -63,6 +65,18 @@ public interface CriarEventoPort {
                                   LocalDateTime prazoCancelamento, String criterioFrequenciaCertificado,
                                   int frequenciaMinimaMinutos, String modoCargaHorariaCertificado,
                                   int cargaHorariaFixaMinutos) {
+            this(titulo, descricao, inicio, fim, capacidade, idUsuarioCriador, certificado, frequenciaMinima,
+                    inscricoesAbertas, modalidade, status, fusoHorario, prazoCancelamento,
+                    criterioFrequenciaCertificado, frequenciaMinimaMinutos, modoCargaHorariaCertificado,
+                    cargaHorariaFixaMinutos, "ESCOLHA_ATIVIDADES", true);
+        }
+
+        public ComandoCriarEvento(String titulo, String descricao, LocalDateTime inicio, LocalDateTime fim,
+                                  int capacidade, Integer idUsuarioCriador, boolean certificado, int frequenciaMinima,
+                                  boolean inscricoesAbertas, String modalidade, String status, String fusoHorario,
+                                  LocalDateTime prazoCancelamento, String criterioFrequenciaCertificado,
+                                  int frequenciaMinimaMinutos, String modoCargaHorariaCertificado,
+                                  int cargaHorariaFixaMinutos, String modoInscricao, boolean controlaVagasEvento) {
             this.titulo = titulo;
             this.descricao = descricao;
             this.inicio = inicio;
@@ -80,6 +94,8 @@ public interface CriarEventoPort {
             this.frequenciaMinimaMinutos = frequenciaMinimaMinutos;
             this.modoCargaHorariaCertificado = modoCargaHorariaCertificado;
             this.cargaHorariaFixaMinutos = cargaHorariaFixaMinutos;
+            this.modoInscricao = modoInscricao;
+            this.controlaVagasEvento = controlaVagasEvento;
         }
     }
 

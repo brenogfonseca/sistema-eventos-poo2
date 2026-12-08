@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.usuario;
 
+
+import br.ueg.eventos.domain.exception.AcessoNegadoException;
 import br.ueg.eventos.application.port.in.usuario.AlterarSenhaUsuarioPort;
 import br.ueg.eventos.application.port.out.PasswordEncryptor;
 import br.ueg.eventos.application.port.out.UsuarioRepositoryPort;
@@ -30,7 +32,7 @@ public class AlterarSenhaUsuarioService implements AlterarSenhaUsuarioPort {
         Usuario executor = usuarioRepository.buscarPorId(comando.idExecutor)
                 .orElseThrow(() -> new RegraNegocioException("Usuário executor não encontrado."));
         if (!comando.idUsuario.equals(comando.idExecutor) && !executor.podeAlterarPerfil()) {
-            throw new RegraNegocioException("Acesso negado: só é permitido alterar a própria senha.");
+            throw new AcessoNegadoException("Acesso negado: só é permitido alterar a própria senha.");
         }
 
         String novoHash = passwordEncryptor.criptografar(comando.novaSenhaLimpa);

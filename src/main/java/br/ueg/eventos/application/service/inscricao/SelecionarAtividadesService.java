@@ -10,6 +10,7 @@ import br.ueg.eventos.domain.model.Atividade;
 import br.ueg.eventos.domain.model.Evento;
 import br.ueg.eventos.domain.model.Inscricao;
 import br.ueg.eventos.domain.model.InscricaoEvento;
+import br.ueg.eventos.domain.model.ModoInscricaoEvento;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -51,6 +52,9 @@ public class SelecionarAtividadesService implements SelecionarAtividadesPort {
         }
         Evento evento = eventoRepository.buscarPorId(inscricaoEvento.getIdEvento())
                 .orElseThrow(() -> new RegraNegocioException("Evento não encontrado."));
+        if (evento.getModoInscricao() == ModoInscricaoEvento.APENAS_EVENTO) {
+            throw new RegraNegocioException("Este evento usa inscrição geral; a atividade será vinculada no primeiro check-in.");
+        }
         LocalDateTime agora = LocalDateTime.now(java.time.ZoneId.of(evento.getFusoHorario()));
         if (evento.isDeletado() || !evento.isPublicado() || !evento.isInscricoesAbertas()) {
             throw new RegraNegocioException("A escolha de atividades está indisponível porque as inscrições do evento estão fechadas.");
@@ -76,7 +80,7 @@ public class SelecionarAtividadesService implements SelecionarAtividadesPort {
                     && atividade.isControlaVagas() && atividade.getVagas() <= 0) {
                 throw new RegraNegocioException("Não há vagas disponíveis para a atividade " + atividade.getNome() + ".");
             }
-            LocalDateTime inicio = LocalDateTime.of(atividade.getData(), atividade.getHoraInicio());
+            LocalDateTime inicio = atividade.getPeriodo().getInicio();
             if (!inscricoesAtivas.containsKey(idAtividade) && !inicio.isAfter(agora)) {
                 throw new RegraNegocioException("Não é possível escolher a atividade '" + atividade.getNome() + "' depois que ela começou.");
             }
@@ -89,12 +93,19 @@ public class SelecionarAtividadesService implements SelecionarAtividadesPort {
             if (!unicas.contains(existente.getIdAtividade())) {
                 Atividade atividade = atividadeRepository.buscarPorId(existente.getIdAtividade())
                         .orElseThrow(() -> new RegraNegocioException("Atividade escolhida não encontrada."));
-                LocalDateTime inicio = LocalDateTime.of(atividade.getData(), atividade.getHoraInicio());
+                LocalDateTime inicio = atividade.getPeriodo().getInicio();
+                if (!evento.permiteCancelamentoInscricao(agora)) {
+                    throw new RegraNegocioException("O prazo para cancelar atividades deste evento foi encerrado.");
+                }
                 if (!agora.isBefore(inicio)) {
                     throw new RegraNegocioException("Não é possível remover a atividade '" + atividade.getNome() + "' depois que ela começou.");
                 }
             }
         }
+
+        var resultadoAtomico = inscricaoRepository.substituirSelecaoAtividadesAtomico(
+                idInscricaoEvento, idsAtividades);
+        if (resultadoAtomico.isPresent()) return resultadoAtomico.get();
 
         List<Atividade> novasAtividades = atividadesAlvo.stream()
                 .filter(atividade -> !inscricoesAtivas.containsKey(atividade.getId()))
@@ -137,13 +148,7 @@ public class SelecionarAtividadesService implements SelecionarAtividadesPort {
     }
 
     private void verificarConflito(Atividade a, Atividade b) {
-        LocalDateTime inicioA = LocalDateTime.of(a.getData(), a.getHoraInicio());
-        LocalDateTime fimA = LocalDateTime.of(a.getData(), a.getHoraFim());
-        LocalDateTime inicioB = LocalDateTime.of(b.getData(), b.getHoraInicio());
-        LocalDateTime fimB = LocalDateTime.of(b.getData(), b.getHoraFim());
-        if (fimA.isBefore(inicioA)) fimA = fimA.plusDays(1);
-        if (fimB.isBefore(inicioB)) fimB = fimB.plusDays(1);
-        if (inicioA.isBefore(fimB) && inicioB.isBefore(fimA)) {
+        if (a.getPeriodo().conflitaCom(b.getPeriodo())) {
             throw new RegraNegocioException("A atividade '" + a.getNome()
                     + "' conflita no horário com '" + b.getNome() + "'.");
         }

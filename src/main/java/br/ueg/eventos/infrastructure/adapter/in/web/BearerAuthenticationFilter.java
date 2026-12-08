@@ -38,13 +38,6 @@ public final class BearerAuthenticationFilter {
                 if (!usuario.get().getPerfil().name().equals(principal.perfil())) {
                     throw new IllegalArgumentException("Perfil da sessão desatualizado.");
                 }
-                String idInformado = ctx.header("X-Usuario-Id");
-                if (idInformado == null || idInformado.isBlank()
-                        || Integer.parseInt(idInformado) != principal.idUsuario()) {
-                    ctx.status(HttpStatus.FORBIDDEN).result("O cabeçalho de usuário não corresponde à sessão.");
-                    ctx.skipRemainingHandlers();
-                    return;
-                }
                 ctx.attribute(ATTRIBUTE_USER_ID, principal.idUsuario());
                 ctx.attribute(ATTRIBUTE_USER_ROLE, principal.perfil());
                 if (rotaExigeAdministrador(ctx.method().name(), ctx.path())
@@ -67,14 +60,14 @@ public final class BearerAuthenticationFilter {
     }
 
     private boolean publicRoute(String method, String path) {
-        if ("POST".equals(method) && ("/auth/login".equals(path) || "/usuarios".equals(path)
-                || "/frequencias/checkin-atividade".equals(path))) return true;
+        if ("POST".equals(method) && ("/auth/login".equals(path) || "/usuarios".equals(path))) return true;
         if (!"GET".equals(method)) return false;
         return "/eventos".equals(path)
                 || path.matches("/eventos/[0-9]+")
                 || path.matches("/atividades/[0-9]+")
                 || path.matches("/atividades/evento/[0-9]+")
                 || path.matches("/atividades/[0-9]+/pessoas")
-                || path.matches("/eventos/[0-9]+/pessoas-programacao");
+                || path.matches("/eventos/[0-9]+/pessoas-programacao")
+                || path.matches("/certificados/verificar/[^/]+");
     }
 }

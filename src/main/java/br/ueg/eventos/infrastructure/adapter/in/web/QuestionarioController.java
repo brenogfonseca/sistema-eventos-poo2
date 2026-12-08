@@ -7,6 +7,7 @@ import br.ueg.eventos.application.port.in.questionario.CriarQuestionarioPort;
 import br.ueg.eventos.application.port.in.questionario.CriarQuestionarioPort.ComandoCriarQuestionario;
 import br.ueg.eventos.application.port.in.questionario.RemoverQuestionarioPort;
 import br.ueg.eventos.application.port.in.questionario.ExportarResultadosQuestionarioPort;
+import br.ueg.eventos.application.port.in.questionario.ConsultarResultadosQuestionarioPort;
 import br.ueg.eventos.domain.exception.RegraNegocioException;
 import br.ueg.eventos.domain.exception.AcessoNegadoException;
 import br.ueg.eventos.domain.model.Questionario;
@@ -25,6 +26,7 @@ public class QuestionarioController {
     private final RemoverQuestionarioPort removerQuestionarioPort;
     private final EventoAuthorization autorizacao;
     private final ExportarResultadosQuestionarioPort exportarResultados;
+    private final ConsultarResultadosQuestionarioPort consultarResultados;
 
     // Injeção de dependências estritamente voltada para as interfaces (Ports) da Arquitetura Hexagonal.
     public QuestionarioController(
@@ -33,13 +35,15 @@ public class QuestionarioController {
             AtualizarQuestionarioPort atualizarQuestionarioPort,
             RemoverQuestionarioPort removerQuestionarioPort,
             EventoAuthorization autorizacao,
-            ExportarResultadosQuestionarioPort exportarResultados) {
+            ExportarResultadosQuestionarioPort exportarResultados,
+            ConsultarResultadosQuestionarioPort consultarResultados) {
         this.criarQuestionarioPort = criarQuestionarioPort;
         this.buscarQuestionarioPort = buscarQuestionarioPort;
         this.atualizarQuestionarioPort = atualizarQuestionarioPort;
         this.removerQuestionarioPort = removerQuestionarioPort;
         this.autorizacao = autorizacao;
         this.exportarResultados = exportarResultados;
+        this.consultarResultados = consultarResultados;
     }
 
     // Registra os endpoints da API vinculando as rotas HTTP aos seus respectivos métodos tratadores.
@@ -49,6 +53,7 @@ public class QuestionarioController {
         app.put("/questionarios/{id}", this::atualizarQuestionario);
         app.delete("/questionarios/{id}", this::removerQuestionario);
         app.get("/questionarios/{id}/resultados.csv", this::exportarResultados);
+        app.get("/questionarios/{id}/resultados", this::consultarResultados);
     }
 
     // DTO (Data Transfer Object) interno para mapear o JSON de entrada na criação do questionário.
@@ -64,6 +69,7 @@ public class QuestionarioController {
         public String titulo;
         public boolean anonimo;
         public boolean publicado;
+        public boolean permiteEdicao;
     }
 
     // Processa a requisição POST para criar um novo questionário.
@@ -90,9 +96,7 @@ public class QuestionarioController {
         } catch (RegraNegocioException e) {
             // Captura falhas de regras de domínio (como já existir questionário) e retorna 400 Bad Request.
             ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno: " + e.getMessage());
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void exportarResultados(Context ctx) {
@@ -104,9 +108,17 @@ public class QuestionarioController {
                     .result(exportarResultados.executar(id));
         } catch (AcessoNegadoException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
-        } catch (RegraNegocioException | NumberFormatException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        }
+        } catch (RegraNegocioException | NumberFormatException e) { ApiExceptionHandler.responder(e, ctx); }
+    }
+
+    private void consultarResultados(Context ctx) {
+        try {
+            Long id = Long.valueOf(ctx.pathParam("id"));
+            autorizacao.exigirGerenciadorDoQuestionario(ctx, id);
+            ctx.status(HttpStatus.OK).json(consultarResultados.executar(id));
+        } catch (AcessoNegadoException e) {
+            ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
+        } catch (RegraNegocioException | NumberFormatException e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     // Processa a requisição GET para buscar o questionário vinculado a um ID de atividade.
@@ -129,9 +141,7 @@ public class QuestionarioController {
             ctx.status(HttpStatus.BAD_REQUEST).result("ID da atividade inválido.");
         } catch (RegraNegocioException e) {
             ctx.status(HttpStatus.NOT_FOUND).result(e.getMessage());
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno: " + e.getMessage());
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     // Processa a requisição PUT para atualizar os dados de um questionário.
@@ -146,7 +156,8 @@ public class QuestionarioController {
                 id,
                 request.titulo,
                 request.anonimo,
-                request.publicado
+                request.publicado,
+                request.permiteEdicao
             );
 
             Questionario questionarioAtualizado = atualizarQuestionarioPort.executar(comando);
@@ -158,11 +169,7 @@ public class QuestionarioController {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
         } catch (NumberFormatException e) {
             ctx.status(HttpStatus.BAD_REQUEST).result("ID do questionário inválido.");
-        } catch (RegraNegocioException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno: " + e.getMessage());
-        }
+        } catch (RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     // Processa a requisição DELETE para apagar um questionário.
@@ -179,10 +186,6 @@ public class QuestionarioController {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
         } catch (NumberFormatException e) {
             ctx.status(HttpStatus.BAD_REQUEST).result("ID do questionário inválido.");
-        } catch (RegraNegocioException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno: " + e.getMessage());
-        }
+        } catch (RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 }

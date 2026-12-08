@@ -1,6 +1,7 @@
 package br.ueg.eventos.domain.model;
 
 import br.ueg.eventos.domain.exception.RegraNegocioException;
+import br.ueg.eventos.domain.model.avaliacao.PoliticaTipoQuestaoFactory;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -58,9 +59,13 @@ public class Questao {
     // Permite a alteração/atualização do tipo da questão.
     public void alterarTipo(TipoQuestao novoTipo) {
         setTipoComValidacao(novoTipo);
+        this.opcoes = List.of();
+        this.escalaMinima = null;
+        this.escalaMaxima = null;
     }
 
     public void configurarFormato(List<String> novasOpcoes, Integer minimo, Integer maximo) {
+        PoliticaTipoQuestaoFactory.para(tipo).validarConfiguracao(novasOpcoes, minimo, maximo);
         if (tipo == TipoQuestao.ESCOLHA_UNICA) {
             List<String> limpas = novasOpcoes == null ? List.of() : novasOpcoes.stream()
                     .filter(opcao -> opcao != null && !opcao.isBlank())
@@ -86,6 +91,11 @@ public class Questao {
             this.escalaMinima = null;
             this.escalaMaxima = null;
         }
+    }
+
+    /** Valida uma resposta de acordo com o formato atualmente configurado. */
+    public void validarResposta(String valor) {
+        PoliticaTipoQuestaoFactory.para(tipo).validarResposta(valor, this);
     }
 
     private void setEnunciadoComValidacao(String enunciado) {

@@ -1,20 +1,19 @@
 package br.ueg.eventos.domain.model;
 
 import br.ueg.eventos.domain.exception.RegraNegocioException;
+import br.ueg.eventos.domain.exception.AcessoNegadoException;
 import java.util.regex.Pattern;
-import java.util.Locale;
 
 public class Usuario {
 
     // Padrões e constantes
-    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[A-Za-z0-9+_.-]+@([A-Za-z0-9.-]+\\.[A-Za-z]{2,})$");
     private static final Pattern SENHA_PATTERN = Pattern.compile("^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[!@#&*]).{8,}$");
 
     // Atributos
     private Integer id;
     private String nome;
-    private String email;
-    private String cpf;
+    private Email email;
+    private Cpf cpf;
     private String senhaHash; // A senha será armazenada como hash para maior segurança
     private Perfil perfil;
 
@@ -69,45 +68,15 @@ public class Usuario {
         if (novoNome == null || novoNome.trim().isEmpty()) {
             throw new RegraNegocioException("O nome não pode estar em branco!");
         }
-        this.nome = novoNome;
+        this.nome = novoNome.trim();
     }
 
     public void alterarEmail(String novoEmail) {
-        if (novoEmail == null || novoEmail.trim().isEmpty()) {
-            throw new RegraNegocioException("O email não pode estar em branco!");
-        }
-
-        if (!EMAIL_PATTERN.matcher(novoEmail).matches()) {
-            throw new RegraNegocioException("O formato do e-mail é inválido.");
-        }
-
-        this.email = novoEmail.trim().toLowerCase(Locale.ROOT);
+        this.email = new Email(novoEmail);
     }
 
     public void alterarCpf(String novoCpf) {
-        if (novoCpf == null || novoCpf.isBlank()) {
-            this.cpf = null;
-            return;
-        }
-        String digitos = novoCpf.replaceAll("\\D", "");
-        if (!cpfValido(digitos)) {
-            throw new RegraNegocioException("Informe um CPF válido com 11 dígitos.");
-        }
-        this.cpf = digitos;
-    }
-
-    private boolean cpfValido(String cpf) {
-        if (cpf == null || !cpf.matches("[0-9]{11}") || cpf.chars().distinct().count() == 1) return false;
-        int soma = 0;
-        for (int i = 0; i < 9; i++) soma += (cpf.charAt(i) - '0') * (10 - i);
-        int primeiro = (soma * 10) % 11;
-        if (primeiro == 10) primeiro = 0;
-        if (primeiro != cpf.charAt(9) - '0') return false;
-        soma = 0;
-        for (int i = 0; i < 10; i++) soma += (cpf.charAt(i) - '0') * (11 - i);
-        int segundo = (soma * 10) % 11;
-        if (segundo == 10) segundo = 0;
-        return segundo == cpf.charAt(10) - '0';
+        this.cpf = Cpf.opcional(novoCpf);
     }
 
     // Método auxiliar focado puramente em checar a força da senha digitada
@@ -140,7 +109,7 @@ public class Usuario {
 
         // Regra de segurança corporativa direto no coração do domínio (Evita erros na camada Service)
         if (!usuarioExecutor.podeAlterarPerfil()) {
-            throw new RegraNegocioException(
+            throw new AcessoNegadoException(
                     "Operação negada: Apenas administradores podem alterar o perfil de um usuário.");
         }
 
@@ -157,10 +126,11 @@ public class Usuario {
     }
 
     public String getEmail() {
-        return email;
+        return email.valor();
     }
 
-    public String getCpf() { return cpf; }
+    public String getCpf() { return cpf == null ? null : cpf.digitos(); }
+    public String getCpfMascarado() { return cpf == null ? null : cpf.mascarado(); }
 
     public String getSenhaHash() {
         return senhaHash;
@@ -179,10 +149,6 @@ public class Usuario {
 
     public boolean podeGerenciarUsuariosEOutrosEventos() {
         return this.perfil == Perfil.ADMINISTRADOR;
-    }
-
-    public boolean podeIniciarCadastro() {
-        return this.perfil == Perfil.VISITANTE;
     }
 
 }

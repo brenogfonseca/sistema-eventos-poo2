@@ -35,6 +35,11 @@ public interface VinculoOrganizadorRepositoryPort {
      */
     List<VinculoOrganizador> listarPorEvento(Integer eventoId);
 
+    default List<VinculoOrganizador> listarPorEventos(List<Integer> idsEventos) {
+        if (idsEventos == null || idsEventos.isEmpty()) return List.of();
+        return idsEventos.stream().flatMap(id -> listarPorEvento(id).stream()).toList();
+    }
+
     /**
      * Lista todos os vínculos de um determinado usuário.
      *
@@ -49,4 +54,7 @@ public interface VinculoOrganizadorRepositoryPort {
      * @param eventoId ID do evento
      */
     void deletarPorEvento(Integer eventoId);
+
+    /** Remove um vínculo específico; nunca deve remover vínculos principais sem validação de domínio. */
+    void remover(Integer usuarioId, Integer eventoId);
 }

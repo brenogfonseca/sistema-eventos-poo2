@@ -47,12 +47,20 @@ ob_start();
 <?php if ($feedback): ?><div class="alerta <?= $feedback['sucesso'] ? 'alerta-sucesso' : 'alerta-erro' ?>"><?= htmlspecialchars($feedback['mensagem']) ?></div><?php endif; ?>
 <?php if ($erro): ?><div class="alerta alerta-erro"><?= htmlspecialchars($erro) ?></div><?php endif; ?>
 <?php if ($podeGerenciar && !$erro): ?>
-<div class="card"><p>Somente organizadores podem corrigir presenças. Cada correção fica registrada com responsável e horário; o histórico anterior não é apagado.</p>
+<div class="card"><p>Somente organizadores podem corrigir presenças. Cada correção fica registrada com responsável e horário no fuso do evento; o histórico anterior não é apagado.</p>
 <?php if (!$participantes): ?><p class="text-muted">Ainda não há participantes ativos inscritos nesta atividade.</p><?php else: ?>
-<div class="tabela-responsiva"><table class="tabela"><thead><tr><th>Participante</th><th>CPF</th><th>Status atual</th><th>Correção</th></tr></thead><tbody>
-<?php foreach ($participantes as $participante): $presenteAtual = !empty($participante['presente']); ?>
+<div class="tabela-responsiva"><table class="tabela"><thead><tr><th>Participante</th><th>CPF</th><th>Status atual</th><th>Histórico auditável</th><th>Correção</th></tr></thead><tbody>
+<?php foreach ($participantes as $participante): $presenteAtual = !empty($participante['presente']); $historico = $participante['historico'] ?? []; ?>
 <tr><td><?= htmlspecialchars($participante['nome'] ?? '') ?></td><td><?= htmlspecialchars($participante['cpfMascarado'] ?? 'CPF não cadastrado') ?></td>
 <td><?= $presenteAtual ? 'Presente' : 'Ausente / sem validação' ?></td><td>
+<details><summary><?= count($historico) ?> marcação(ões)</summary>
+<?php if (!$historico): ?><span class="text-muted">Sem marcações registradas.</span><?php else: ?><ul class="lista-auditoria">
+<?php foreach ($historico as $marcacao): ?><li><strong><?= htmlspecialchars($marcacao['dataHora'] ?? 'Horário indisponível') ?></strong>
+· <?= !empty($marcacao['presente']) ? 'presente' : 'ausente' ?> · <?= htmlspecialchars($marcacao['tipo'] ?? '') ?>
+· origem <?= htmlspecialchars($marcacao['origem'] ?? 'não informada') ?>
+· responsável <?= isset($marcacao['idResponsavel']) ? '#' . (int)$marcacao['idResponsavel'] : 'sistema' ?></li><?php endforeach; ?>
+</ul><?php endif; ?></details>
+</td><td>
 <form method="POST"><input type="hidden" name="id_atividade" value="<?= $idAtividade ?>"><input type="hidden" name="id_inscricao_evento" value="<?= (int)$participante['idInscricaoEvento'] ?>"><input type="hidden" name="presente" value="<?= $presenteAtual ? '0' : '1' ?>">
 <button class="btn <?= $presenteAtual ? 'btn-perigo' : 'btn-sucesso' ?>" type="submit"><?= $presenteAtual ? 'Marcar falta' : 'Marcar presente' ?></button></form>
 </td></tr><?php endforeach; ?>

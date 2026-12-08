@@ -49,8 +49,46 @@ if ($eventoAtual) {
     }
 }
 
+$organizadoresEvento = [];
+$souCriadorPrincipal = false;
+if ($eventoAtual && ($ehAdmin || $ehOrganizador)) {
+    $respEquipe = chamar_api('GET', "/eventos/{$idEvento}/organizadores", null, headers_autenticados());
+    if (!$respEquipe['erro']) {
+        $organizadoresEvento = $respEquipe['corpo'] ?? [];
+        foreach ($organizadoresEvento as $membro) {
+            if ((int)($membro['idUsuario'] ?? 0) === $idUsuarioLogado && !empty($membro['criadorPrincipal'])) {
+                $souCriadorPrincipal = true;
+            }
+        }
+    }
+}
+$podeGerenciarEquipe = $ehAdmin || $souCriadorPrincipal;
+$sucessoEquipe = '';
+if (isset($_GET['equipe'])) {
+    $sucessoEquipe = $_GET['equipe'] === 'adicionada'
+        ? 'Co-organizador adicionado.' : 'Co-organizador removido.';
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $eventoAtual
+    && in_array($_POST['acao'] ?? '', ['adicionar_coorganizador', 'remover_coorganizador'], true)) {
+    if (!$podeGerenciarEquipe) {
+        $erro = 'Somente o criador principal ou um administrador pode alterar a equipe.';
+    } elseif (($_POST['acao'] ?? '') === 'adicionar_coorganizador') {
+        $resultadoEquipe = chamar_api('POST', "/eventos/{$idEvento}/organizadores",
+            ['email' => trim($_POST['email_coorganizador'] ?? '')], headers_autenticados());
+        if ($resultadoEquipe['erro']) $erro = $resultadoEquipe['msg_erro'] ?: 'Não foi possível adicionar o co-organizador.';
+        else { header('Location: editar_evento.php?id=' . $idEvento . '&equipe=adicionada'); exit; }
+    } else {
+        $idRemover = (int)($_POST['id_organizador'] ?? 0);
+        $resultadoEquipe = chamar_api('DELETE', "/eventos/{$idEvento}/organizadores/{$idRemover}", null, headers_autenticados());
+        if ($resultadoEquipe['erro']) $erro = $resultadoEquipe['msg_erro'] ?: 'Não foi possível remover o co-organizador.';
+        else { header('Location: editar_evento.php?id=' . $idEvento . '&equipe=removida'); exit; }
+    }
+}
+
 // 3. Processamento do formulário de atualização (PUT)
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && $eventoAtual) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $eventoAtual
+    && !in_array($_POST['acao'] ?? '', ['adicionar_coorganizador', 'remover_coorganizador'], true)) {
     $titulo     = trim($_POST['titulo']     ?? '');
     $descricao  = trim($_POST['descricao']  ?? '');
     $dataInicio = trim($_POST['dataInicio'] ?? '');
@@ -70,6 +108,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $eventoAtual) {
     $status = $_POST['status'] ?? ($eventoAtual['status'] ?? 'PUBLICADO');
     $fusoHorario = trim($_POST['fusoHorario'] ?? ($eventoAtual['fusoHorario'] ?? 'America/Sao_Paulo'));
     $prazoCancelamento = trim($_POST['prazoCancelamento'] ?? '');
+    $modoInscricao = $_POST['modoInscricao'] ?? ($eventoAtual['modoInscricao'] ?? 'ESCOLHA_ATIVIDADES');
+    $controlaVagasEvento = ($_POST['controlaVagasEvento'] ?? (!empty($eventoAtual['controlaVagasEvento']) ? '1' : '0')) === '1';
 
     if (empty($titulo) || empty($dataInicio) || empty($dataFim)) {
         $erro = 'Título, data de início e data de fim são obrigatórios.';
@@ -100,14 +140,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $eventoAtual) {
             'modoCargaHorariaCertificado' => $modoCargaHorariaCertificado,
             'cargaHorariaFixaMinutos' => $cargaHorariaFixaMinutos,
             'inscricoesAbertas' => $inscricoesAbertas,
-            'usuarioExecutorId' => $idUsuarioLogado, // Enviado no corpo JSON para a API Java
             'modalidade'        => $modalidade,
             'status'            => $status,
             'fusoHorario'       => $fusoHorario,
             'prazoCancelamento' => $prazoCancelamento !== '' ? $prazoCancelamento : null,
+            'modoInscricao'     => $modoInscricao,
+            'controlaVagasEvento' => $controlaVagasEvento,
         ];
 
-        // Dispara PUT /eventos/{id} com header X-Usuario-Id
+        // A identidade e a autorização vêm da sessão bearer validada pela API.
         $resultado = chamar_api('PUT', "/eventos/{$idEvento}", $dados, headers_autenticados());
 
         if ($resultado['erro']) {
@@ -133,6 +174,10 @@ $valCertificado = $_SERVER['REQUEST_METHOD'] === 'POST'
 $valInscricoesAbertas = $_SERVER['REQUEST_METHOD'] === 'POST'
     ? (($_POST['inscricoesAbertas'] ?? '0') === '1')
     : !empty($eventoAtual['inscricoesAbertas']);
+$valModoInscricao = $_POST['modoInscricao'] ?? ($eventoAtual['modoInscricao'] ?? 'ESCOLHA_ATIVIDADES');
+$valControlaVagasEvento = $_SERVER['REQUEST_METHOD'] === 'POST'
+    ? (($_POST['controlaVagasEvento'] ?? '0') === '1')
+    : !empty($eventoAtual['controlaVagasEvento']);
 
 $rawInicio = $eventoAtual['inicio'] ?? '';
 $rawFim = $eventoAtual['fim'] ?? '';
@@ -268,6 +313,19 @@ ob_start();
             <input type="hidden" name="inscricoesAbertas" value="0">
             <label class="checkbox-linha"><input type="checkbox" name="inscricoesAbertas" value="1" <?= $valInscricoesAbertas ? 'checked' : '' ?>> Abrir inscrições para participantes</label>
         </div>
+        <div class="form-linha">
+            <div class="form-grupo">
+                <label for="modoInscricao">Como o participante se inscreve</label>
+                <select id="modoInscricao" name="modoInscricao">
+                    <option value="ESCOLHA_ATIVIDADES" <?= $valModoInscricao === 'ESCOLHA_ATIVIDADES' ? 'selected' : '' ?>>No evento e depois escolhe atividades</option>
+                    <option value="APENAS_EVENTO" <?= $valModoInscricao === 'APENAS_EVENTO' ? 'selected' : '' ?>>Somente no evento; presença nas atividades é validada no local</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-grupo">
+            <input type="hidden" name="controlaVagasEvento" value="0">
+            <label class="checkbox-linha"><input type="checkbox" name="controlaVagasEvento" value="1" <?= $valControlaVagasEvento ? 'checked' : '' ?>> Limitar inscrições pela capacidade do evento</label>
+        </div>
 
         <div class="form-grupo">
             <label for="descricao">Descrição</label>
@@ -345,6 +403,40 @@ ob_start();
     </form>
     <?php endif; ?>
 </div>
+
+<?php if ($eventoAtual && ($ehAdmin || $ehOrganizador)): ?>
+<section class="card" style="max-width:680px;margin-top:1rem">
+    <h2>Equipe organizadora</h2>
+    <p class="text-muted">Co-organizadores podem gerenciar este evento. Apenas o criador principal ou um administrador pode alterar a equipe.</p>
+    <?php if ($sucessoEquipe): ?><div class="alerta alerta-sucesso"><?= htmlspecialchars($sucessoEquipe) ?></div><?php endif; ?>
+    <?php if ($organizadoresEvento): ?>
+        <ul class="lista-equipe">
+        <?php foreach ($organizadoresEvento as $membro): ?>
+            <li class="d-flex justify-content-between align-items-center">
+                <span><strong><?= htmlspecialchars($membro['nome'] ?? 'Organizador') ?></strong>
+                    <small><?= htmlspecialchars($membro['email'] ?? '') ?></small>
+                    <?php if (!empty($membro['criadorPrincipal'])): ?><span class="badge badge-ativo">Criador principal</span><?php endif; ?>
+                </span>
+                <?php if ($podeGerenciarEquipe && empty($membro['criadorPrincipal'])): ?>
+                    <form method="POST" class="inline-form" onsubmit="return confirm('Remover este co-organizador?')">
+                        <input type="hidden" name="acao" value="remover_coorganizador">
+                        <input type="hidden" name="id_organizador" value="<?= (int)($membro['idUsuario'] ?? 0) ?>">
+                        <button type="submit" class="btn btn-perigo">Remover</button>
+                    </form>
+                <?php endif; ?>
+            </li>
+        <?php endforeach; ?>
+        </ul>
+    <?php else: ?><p class="text-muted">Nenhum organizador foi retornado pela API.</p><?php endif; ?>
+    <?php if ($podeGerenciarEquipe): ?>
+        <form method="POST" class="form-linha" style="margin-top:1rem">
+            <input type="hidden" name="acao" value="adicionar_coorganizador">
+            <div class="form-grupo" style="flex:1"><label for="email_coorganizador">E-mail de uma conta cadastrada</label><input type="email" id="email_coorganizador" name="email_coorganizador" maxlength="254" required></div>
+            <button type="submit" class="btn btn-primario">Adicionar co-organizador</button>
+        </form>
+    <?php endif; ?>
+</section>
+<?php endif; ?>
 
 <?php
 $conteudo    = ob_get_clean();

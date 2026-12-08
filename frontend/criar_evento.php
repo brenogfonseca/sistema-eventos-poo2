@@ -50,6 +50,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $status = $_POST['status'] ?? 'PUBLICADO';
     $fusoHorario = trim($_POST['fusoHorario'] ?? 'America/Sao_Paulo');
     $prazoCancelamento = trim($_POST['prazoCancelamento'] ?? '');
+    $modoInscricao = $_POST['modoInscricao'] ?? 'ESCOLHA_ATIVIDADES';
+    $controlaVagasEvento = ($_POST['controlaVagasEvento'] ?? '1') === '1';
 
     // 2. Validação básica antes de chamar a API
     if (empty($titulo) || empty($dataInicio) || empty($dataFim)) {
@@ -89,6 +91,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'status'             => $status,
             'fusoHorario'        => $fusoHorario,
             'prazoCancelamento'  => $prazoCancelamento !== '' ? $prazoCancelamento : null,
+            'modoInscricao'      => $modoInscricao,
+            'controlaVagasEvento' => $controlaVagasEvento,
         ];
 
         // 5. Dispara a requisição: POST /eventos passando headers autenticados
@@ -233,6 +237,19 @@ ob_start();
         <div class="form-grupo">
             <input type="hidden" name="inscricoesAbertas" value="0">
             <label class="checkbox-linha"><input type="checkbox" name="inscricoesAbertas" value="1" <?= array_key_exists('inscricoesAbertas', $_POST) ? (($_POST['inscricoesAbertas'] ?? '0') === '1' ? 'checked' : '') : 'checked' ?>> Abrir inscrições para participantes</label>
+        </div>
+        <div class="form-linha">
+            <div class="form-grupo">
+                <label for="modoInscricao">Como o participante se inscreve</label>
+                <select id="modoInscricao" name="modoInscricao">
+                    <option value="ESCOLHA_ATIVIDADES" <?= ($_POST['modoInscricao'] ?? 'ESCOLHA_ATIVIDADES') === 'ESCOLHA_ATIVIDADES' ? 'selected' : '' ?>>No evento e depois escolhe atividades</option>
+                    <option value="APENAS_EVENTO" <?= ($_POST['modoInscricao'] ?? '') === 'APENAS_EVENTO' ? 'selected' : '' ?>>Somente no evento; presença nas atividades é validada no local</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-grupo">
+            <input type="hidden" name="controlaVagasEvento" value="0">
+            <label class="checkbox-linha"><input type="checkbox" name="controlaVagasEvento" value="1" <?= array_key_exists('controlaVagasEvento', $_POST) ? (($_POST['controlaVagasEvento'] ?? '0') === '1' ? 'checked' : '') : 'checked' ?>> Limitar inscrições pela capacidade do evento</label>
         </div>
 
         <div class="form-grupo">
