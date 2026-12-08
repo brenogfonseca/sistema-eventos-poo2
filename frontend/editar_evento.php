@@ -203,7 +203,7 @@ ob_start();
         </div>
 
         <div class="form-grupo">
-            <label><input type="checkbox" name="certificado" value="1"
+            <label class="checkbox-linha"><input type="checkbox" name="certificado" value="1"
                 <?= $valCertificado ? 'checked' : '' ?>> Emitir certificado para este evento</label>
             <div id="configuracaoCertificado" <?= $valCertificado ? '' : 'hidden' ?>>
             <label for="criterioFrequenciaCertificado">Critério de elegibilidade</label>
@@ -266,7 +266,7 @@ ob_start();
 
         <div class="form-grupo">
             <input type="hidden" name="inscricoesAbertas" value="0">
-            <label><input type="checkbox" name="inscricoesAbertas" value="1" <?= $valInscricoesAbertas ? 'checked' : '' ?>> Abrir inscrições para participantes</label>
+            <label class="checkbox-linha"><input type="checkbox" name="inscricoesAbertas" value="1" <?= $valInscricoesAbertas ? 'checked' : '' ?>> Abrir inscrições para participantes</label>
         </div>
 
         <div class="form-grupo">

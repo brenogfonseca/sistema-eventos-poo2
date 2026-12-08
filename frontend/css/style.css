@@ -187,6 +187,22 @@ img {
     letter-spacing: 0.5px;
 }
 
+.form-grupo label.checkbox-linha {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin-bottom: var(--espaco-sm);
+    text-transform: none;
+    letter-spacing: normal;
+    cursor: pointer;
+}
+
+.form-grupo label.checkbox-linha input[type="checkbox"] {
+    width: auto;
+    flex: 0 0 auto;
+    margin: 0;
+}
+
 .form-grupo input,
 .form-grupo select,
 .form-grupo textarea {
