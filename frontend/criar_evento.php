@@ -156,7 +156,7 @@ ob_start();
         </div>
         <div class="form-grupo">
             <label for="fusoHorario">Fuso horário</label>
-            <input id="fusoHorario" name="fusoHorario" value="<?= htmlspecialchars($fusoHorario) ?>" required>
+            <input id="fusoHorario" name="fusoHorario" value="<?= htmlspecialchars($_POST['fusoHorario'] ?? 'America/Sao_Paulo') ?>" required>
         </div>
         <div class="form-grupo">
             <label for="prazoCancelamento">Prazo limite para cancelamento da inscrição</label>
