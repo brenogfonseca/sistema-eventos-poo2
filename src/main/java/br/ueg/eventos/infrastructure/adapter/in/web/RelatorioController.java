@@ -19,6 +19,8 @@ public final class RelatorioController {
     public void registerRoutes(Javalin app) {
         app.get("/relatorios/eventos/{id}/inscricoes.csv", this::inscricoes);
         app.get("/relatorios/eventos/{id}/frequencias.csv", this::frequencias);
+        app.get("/relatorios/eventos/{id}/inscricoes", this::consultarInscricoes);
+        app.get("/relatorios/eventos/{id}/frequencias", this::consultarFrequencias);
     }
 
     private void inscricoes(Context ctx) {
@@ -30,9 +32,7 @@ public final class RelatorioController {
                     .result(csv);
         } catch (AcessoNegadoException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
-        } catch (RegraNegocioException | NumberFormatException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        }
+        } catch (RegraNegocioException | NumberFormatException e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void frequencias(Context ctx) {
@@ -44,8 +44,24 @@ public final class RelatorioController {
                     .result(csv);
         } catch (AcessoNegadoException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
-        } catch (RegraNegocioException | NumberFormatException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        }
+        } catch (RegraNegocioException | NumberFormatException e) { ApiExceptionHandler.responder(e, ctx); }
+    }
+
+    private void consultarInscricoes(Context ctx) {
+        try {
+            long idEvento = Long.parseLong(ctx.pathParam("id"));
+            ctx.status(HttpStatus.OK).json(exportar.consultarInscricoes(idEvento, autorizacao.usuarioAutenticado(ctx)));
+        } catch (AcessoNegadoException e) {
+            ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
+        } catch (RegraNegocioException | NumberFormatException e) { ApiExceptionHandler.responder(e, ctx); }
+    }
+
+    private void consultarFrequencias(Context ctx) {
+        try {
+            long idEvento = Long.parseLong(ctx.pathParam("id"));
+            ctx.status(HttpStatus.OK).json(exportar.consultarFrequencias(idEvento, autorizacao.usuarioAutenticado(ctx)));
+        } catch (AcessoNegadoException e) {
+            ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
+        } catch (RegraNegocioException | NumberFormatException e) { ApiExceptionHandler.responder(e, ctx); }
     }
 }

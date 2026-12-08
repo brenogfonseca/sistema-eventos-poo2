@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.evento;
 
+
+import br.ueg.eventos.domain.exception.AcessoNegadoException;
 import br.ueg.eventos.application.port.in.evento.ExcluirEventoPort;
 import br.ueg.eventos.application.port.out.EventoRepositoryPort;
 import br.ueg.eventos.application.port.out.VinculoOrganizadorRepositoryPort;
@@ -59,13 +61,13 @@ public class ExcluirEventoService implements ExcluirEventoPort {
                     .buscarPorUsuarioEEvento(executor.getId(), comando.idEvento.intValue());
 
             if (vinculoOpt.isEmpty()) {
-                throw new RegraNegocioException(
+                throw new AcessoNegadoException(
                         "Acesso negado: Apenas o organizador criador ou um Administrador podem excluir este evento.");
             }
 
             VinculoOrganizador vinculo = vinculoOpt.get();
             if (!vinculo.isCriadorPrincipal()) {
-                throw new RegraNegocioException(
+                throw new AcessoNegadoException(
                         "Acesso negado: Apenas o organizador criador principal pode excluir este evento.");
             }
         }

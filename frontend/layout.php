@@ -45,9 +45,12 @@ $titulo      = $titulo ?? 'Sistema de Eventos';
                 Eventos
             </a>
         </li>
+        <li><a href="programacao.php" class="<?= $paginaAtiva === 'programacao' ? 'ativo' : '' ?>">Programação</a></li>
+        <li><a href="verificar_certificado.php" class="<?= $paginaAtiva === 'verificar_certificado' ? 'ativo' : '' ?>">Verificar certificado</a></li>
 
         <?php if ($usuario): ?>
             <li><a href="painel.php" class="<?= $paginaAtiva === 'painel' ? 'ativo' : '' ?>">Painel</a></li>
+            <li><a href="perfil.php" class="<?= $paginaAtiva === 'perfil' ? 'ativo' : '' ?>">Meu perfil</a></li>
             <li>
                 <a href="minhas_inscricoes.php"
                    class="<?= $paginaAtiva === 'inscricoes' ? 'ativo' : '' ?>">

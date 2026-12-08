@@ -50,15 +50,10 @@ public class InscricaoController {
 
         } catch (AcessoNegadoException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
-        } catch (RegraNegocioException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (NumberFormatException e) {
+        } catch (RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); } catch (NumberFormatException e) {
             ctx.status(HttpStatus.BAD_REQUEST)
                     .result("O id deve ser um número válido.");
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .result("Erro interno: " + e.getMessage());
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void listarPorAtividade(Context ctx) {
@@ -72,15 +67,10 @@ public class InscricaoController {
 
         } catch (AcessoNegadoException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
-        } catch (RegraNegocioException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (NumberFormatException e) {
+        } catch (RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); } catch (NumberFormatException e) {
             ctx.status(HttpStatus.BAD_REQUEST)
                     .result("O id da atividade deve ser válido.");
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .result("Erro interno: " + e.getMessage());
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void listarPorUsuario(Context ctx) {
@@ -96,15 +86,10 @@ public class InscricaoController {
 
         } catch (AcessoNegadoException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
-        } catch (RegraNegocioException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (NumberFormatException e) {
+        } catch (RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); } catch (NumberFormatException e) {
             ctx.status(HttpStatus.BAD_REQUEST)
                     .result("O id do usuário deve ser válido.");
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .result("Erro interno: " + e.getMessage());
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
 }

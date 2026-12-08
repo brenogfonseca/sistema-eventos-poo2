@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.usuario;
 
+
+import br.ueg.eventos.domain.exception.AcessoNegadoException;
 import br.ueg.eventos.application.port.in.usuario.AlterarDadosUsuarioPort;
 import br.ueg.eventos.application.port.out.UsuarioRepositoryPort;
 import br.ueg.eventos.domain.exception.RegraNegocioException;
@@ -30,7 +32,7 @@ public class AlterarDadosUsuarioService implements AlterarDadosUsuarioPort {
         boolean ehAdministrador = executor.podeGerenciarUsuariosEOutrosEventos();
 
         if (!ehProprioUsuario && !ehAdministrador) {
-            throw new RegraNegocioException(
+            throw new AcessoNegadoException(
                     "Acesso negado: você só pode alterar seus próprios dados.");
         }
 
@@ -42,6 +44,7 @@ public class AlterarDadosUsuarioService implements AlterarDadosUsuarioPort {
             validarEmailDisponivel(comando.novoEmail, alvo.getId());
             alvo.alterarEmail(comando.novoEmail);
         }
+        if (comando.novoCpf != null) alvo.alterarCpf(comando.novoCpf);
 
         return usuarioRepository.salvar(alvo);
     }

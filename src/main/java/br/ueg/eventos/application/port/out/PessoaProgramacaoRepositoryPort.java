@@ -5,6 +5,8 @@ import java.util.List;
 
 public interface PessoaProgramacaoRepositoryPort {
     PessoaProgramacao vincular(Long idAtividade, PessoaProgramacao pessoa, String papel);
+    PessoaProgramacao atualizarVinculo(Long idAtividade, Long idPessoa, PessoaProgramacao pessoa, String papel);
+    void removerVinculo(Long idAtividade, Long idPessoa);
     List<VinculoPessoa> listarPorAtividade(Long idAtividade);
     List<VinculoPessoa> listarPorEvento(Long idEvento);
 

@@ -51,11 +51,7 @@ public class FrequenciaController {
             ctx.status(HttpStatus.CREATED).json(frequencia);
         } catch (AcessoNegadoException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
-        } catch (RegraNegocioException | IllegalArgumentException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno ao registrar a presença manual.");
-        }
+        } catch (RegraNegocioException | IllegalArgumentException e) { ApiExceptionHandler.responder(e, ctx); } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void buscarPorId(Context ctx) {
@@ -65,11 +61,7 @@ public class FrequenciaController {
             ctx.status(HttpStatus.OK).json(frequencia);
         } catch (AcessoNegadoException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
-        } catch (RegraNegocioException | IllegalArgumentException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno ao buscar frequência.");
-        }
+        } catch (RegraNegocioException | IllegalArgumentException e) { ApiExceptionHandler.responder(e, ctx); } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void listarPorInscricao(Context ctx) {
@@ -79,11 +71,7 @@ public class FrequenciaController {
             ctx.status(HttpStatus.OK).json(listarPort.executar(idInscricao));
         } catch (AcessoNegadoException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
-        } catch (RegraNegocioException | IllegalArgumentException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno ao listar frequências.");
-        }
+        } catch (RegraNegocioException | IllegalArgumentException e) { ApiExceptionHandler.responder(e, ctx); } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void autorizarConsulta(Context ctx, Long idInscricao) {
@@ -96,12 +84,8 @@ public class FrequenciaController {
     }
 
     private Integer extrairResponsavel(Context ctx) {
-        try {
-            int id = Integer.parseInt(ctx.header("X-Usuario-Id"));
-            if (id <= 0) throw new NumberFormatException();
-            return id;
-        } catch (Exception e) {
-            throw new AcessoNegadoException("Informe o organizador autenticado no cabeçalho X-Usuario-Id.");
-        }
+        Integer id = ctx.attribute(BearerAuthenticationFilter.ATTRIBUTE_USER_ID);
+        if (id == null || id <= 0) throw new AcessoNegadoException("Sessão autenticada obrigatória.");
+        return id;
     }
 }

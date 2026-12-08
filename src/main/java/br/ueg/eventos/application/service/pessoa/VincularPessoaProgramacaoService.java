@@ -38,16 +38,53 @@ public final class VincularPessoaProgramacaoService implements VincularPessoaPro
         if (idAtividade == null || idAtividade <= 0 || pessoa == null) {
             throw new RegraNegocioException("Atividade e pessoa são obrigatórias.");
         }
-        String papelNormalizado = papel == null ? "" : papel.trim().toUpperCase();
-        if (!PAPEIS.contains(papelNormalizado)) throw new RegraNegocioException("Papel inválido para a programação.");
+        String papelNormalizado = normalizarPapel(papel);
         var atividade = atividades.buscarPorId(idAtividade)
                 .orElseThrow(() -> new RegraNegocioException("Atividade não encontrada."));
+        exigirOrganizador(atividade.getEventoId(), idExecutor);
+        return pessoas.vincular(idAtividade, pessoa, papelNormalizado);
+    }
+
+    @Override
+    public PessoaProgramacao atualizar(Long idAtividade, Long idPessoa, PessoaProgramacao pessoa,
+                                       String papel, Integer idExecutor) {
+        validarIdPessoa(idAtividade, idPessoa, pessoa);
+        String papelNormalizado = normalizarPapel(papel);
+        var atividade = atividades.buscarPorId(idAtividade)
+                .orElseThrow(() -> new RegraNegocioException("Atividade não encontrada."));
+        exigirOrganizador(atividade.getEventoId(), idExecutor);
+        return pessoas.atualizarVinculo(idAtividade, idPessoa, pessoa, papelNormalizado);
+    }
+
+    @Override
+    public void remover(Long idAtividade, Long idPessoa, Integer idExecutor) {
+        if (idAtividade == null || idAtividade <= 0 || idPessoa == null || idPessoa <= 0)
+            throw new RegraNegocioException("Atividade e pessoa devem ser válidas.");
+        var atividade = atividades.buscarPorId(idAtividade)
+                .orElseThrow(() -> new RegraNegocioException("Atividade não encontrada."));
+        exigirOrganizador(atividade.getEventoId(), idExecutor);
+        pessoas.removerVinculo(idAtividade, idPessoa);
+    }
+
+    private void validarIdPessoa(Long idAtividade, Long idPessoa, PessoaProgramacao pessoa) {
+        if (idAtividade == null || idAtividade <= 0 || idPessoa == null || idPessoa <= 0 || pessoa == null)
+            throw new RegraNegocioException("Atividade, pessoa e dados atualizados são obrigatórios.");
+    }
+
+    private String normalizarPapel(String papel) {
+        String normalizado = papel == null ? "" : papel.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!PAPEIS.contains(normalizado)) throw new RegraNegocioException("Papel inválido para a programação.");
+        return normalizado;
+    }
+
+    private void exigirOrganizador(Long idEvento, Integer idExecutor) {
+        if (idExecutor == null || idExecutor <= 0)
+            throw new AcessoNegadoException("Sessão autenticada obrigatória.");
         var executor = usuarios.buscarPorId(idExecutor)
                 .orElseThrow(() -> new AcessoNegadoException("Usuário autenticado não encontrado."));
         boolean autorizado = executor.getPerfil() == Perfil.ADMINISTRADOR
-                || organizadores.buscarPorUsuarioEEvento(idExecutor, Math.toIntExact(atividade.getEventoId())).isPresent();
+                || organizadores.buscarPorUsuarioEEvento(idExecutor, Math.toIntExact(idEvento)).isPresent();
         if (!autorizado) throw new AcessoNegadoException("Somente o organizador do evento pode alterar a programação.");
-        return pessoas.vincular(idAtividade, pessoa, papelNormalizado);
     }
 
     @Override

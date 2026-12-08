@@ -13,8 +13,6 @@ import br.ueg.eventos.domain.model.Frequencia;
 import br.ueg.eventos.domain.model.Inscricao;
 import br.ueg.eventos.domain.model.Questao;
 import br.ueg.eventos.domain.model.Resposta;
-import br.ueg.eventos.domain.model.TipoFrequenciaEnum;
-import java.util.Comparator;
 import java.util.List;
 
 public class CriarRespostaService implements CriarRespostaPort {
@@ -64,7 +62,7 @@ public class CriarRespostaService implements CriarRespostaPort {
         if (!presencaValidada(inscricao, atividade)) {
             throw new RegraNegocioException("A avaliação está disponível somente após a presença ser validada.");
         }
-        validarValor(questao, comando.valor.trim());
+        questao.validarResposta(comando.valor.trim());
         Integer idQuestao = comando.idQuestao != null ? comando.idQuestao.intValue() : null;
         Resposta resposta = new Resposta(idQuestao, comando.idUsuario, comando.valor);
         return respostaRepository.salvar(resposta);
@@ -72,34 +70,6 @@ public class CriarRespostaService implements CriarRespostaPort {
 
     private boolean presencaValidada(Inscricao inscricao, Atividade atividade) {
         List<Frequencia> marcacoes = frequencias.listarPorInscricao(Math.toIntExact(inscricao.getId()));
-        TipoFrequenciaEnum politica = atividade.getTipoFrequencia();
-        if (politica == TipoFrequenciaEnum.CHECKIN) {
-            return marcacoes.stream().anyMatch(f -> f.isPresente() && "CHECKIN".equalsIgnoreCase(f.getTipo()));
-        }
-        if (politica == TipoFrequenciaEnum.ENTRADA_SAIDA) {
-            boolean entrada = marcacoes.stream().anyMatch(f -> f.isPresente() && "QR_ENTRADA".equalsIgnoreCase(f.getOrigem()));
-            boolean saida = marcacoes.stream().anyMatch(f -> f.isPresente() && "QR_SAIDA".equalsIgnoreCase(f.getOrigem()));
-            return entrada && saida;
-        }
-        return marcacoes.stream().filter(f -> "MANUAL".equalsIgnoreCase(f.getTipo()))
-                .max(Comparator.comparing(Frequencia::getDataHora)).map(Frequencia::isPresente).orElse(false);
-    }
-
-    private void validarValor(Questao questao, String valor) {
-        if (questao.getTipo() == Questao.TipoQuestao.ESCOLHA_UNICA
-                && !questao.getOpcoes().contains(valor)) {
-            throw new RegraNegocioException("Selecione uma das opções cadastradas para esta questão.");
-        }
-        if (questao.getTipo() == Questao.TipoQuestao.ESCALA_NUMERICA) {
-            try {
-                int numero = Integer.parseInt(valor);
-                if (numero < questao.getEscalaMinima() || numero > questao.getEscalaMaxima()) {
-                    throw new RegraNegocioException("A resposta deve ficar entre " + questao.getEscalaMinima()
-                            + " e " + questao.getEscalaMaxima() + ".");
-                }
-            } catch (NumberFormatException e) {
-                throw new RegraNegocioException("A resposta desta questão deve ser numérica.");
-            }
-        }
+        return atividade.getTipoFrequencia().politica().estaValidada(marcacoes);
     }
 }

@@ -12,6 +12,12 @@ public interface AtividadeRepositoryPort {
 
     List<Atividade> listarPorEvento(Long idEvento);
 
+    /** Lista atividades pertencentes ao conjunto de eventos públicos informado. */
+    default List<Atividade> listarPorEventos(List<Long> idsEventos) {
+        if (idsEventos == null || idsEventos.isEmpty()) return List.of();
+        return idsEventos.stream().flatMap(id -> listarPorEvento(id).stream()).toList();
+    }
+
     /** Atividades no mesmo local; a camada de aplicação verifica a sobreposição. */
     default List<Atividade> listarPorLocal(Long idLocal) {
         return List.of();

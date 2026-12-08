@@ -17,6 +17,8 @@ if (!$permitido) $erro = $atividadeResp['msg_erro'] ?? 'Somente o organizador po
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $permitido) {
     $vagas = max(0, (int)($_POST['vagas'] ?? 0));
+    $vagasAtuais = max(0, (int)($atividade['vagas'] ?? 0));
+    $vagasEnviadas = max(0, (int)($_POST['vagas_disponiveis'] ?? $vagasAtuais));
     $idLocal = (int)($_POST['local_id'] ?? 0);
     $localSelecionado = null;
     foreach ($locais as $localDisponivel) {
@@ -32,7 +34,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $permitido) {
         'horaFim' => ($_POST['hora_fim'] ?? '') . ':00',
         'data' => $_POST['data'] ?? '',
         'tipo' => trim($_POST['tipo'] ?? ''),
-        'vagas' => $vagas,
+        'categoria' => trim($_POST['categoria'] ?? ''),
+        'vagas' => $vagasEnviadas,
+        'capacidadeTotal' => $vagas,
         'controlaVagas' => !empty($_POST['controla_vagas']),
         'tipoFrequencia' => $_POST['tipoFrequencia'] ?? 'CHECKIN',
         'metodoIdentificacaoCheckin' => $_POST['metodoIdentificacaoCheckin'] ?? 'QR',
@@ -66,7 +70,8 @@ ob_start();
     <div class="form-grupo"><label>Nome</label><input name="nome" value="<?= htmlspecialchars($_POST['nome'] ?? $atividade['nome'] ?? '') ?>" required></div>
     <div class="form-grupo"><label>Descrição</label><textarea name="descricao" rows="3" maxlength="4000"><?= htmlspecialchars($_POST['descricao'] ?? $atividade['descricao'] ?? '') ?></textarea></div>
     <div class="form-linha-3"><div class="form-grupo"><label>Data</label><input type="date" name="data" value="<?= htmlspecialchars($data) ?>" required></div><div class="form-grupo"><label>Início</label><input type="time" name="hora_inicio" value="<?= htmlspecialchars($inicio) ?>" required></div><div class="form-grupo"><label>Fim</label><input type="time" name="hora_fim" value="<?= htmlspecialchars($fim) ?>" required></div></div>
-    <div class="form-linha"><div class="form-grupo"><label>Categoria/tipo</label><input name="tipo" value="<?= htmlspecialchars($_POST['tipo'] ?? $atividade['tipo'] ?? '') ?>"></div><div class="form-grupo"><label>Vagas restantes</label><input type="number" min="0" name="vagas" value="<?= (int)($_POST['vagas'] ?? $atividade['vagas'] ?? 0) ?>"></div></div>
+    <div class="form-linha"><div class="form-grupo"><label>Tipo da atividade</label><input name="tipo" list="tipos-atividade" value="<?= htmlspecialchars($_POST['tipo'] ?? $atividade['tipo'] ?? '') ?>"><datalist id="tipos-atividade"><?php foreach (['Palestra', 'Minicurso', 'Oficina', 'Mesa-redonda', 'Apresentação oral', 'Pôster', 'Produto'] as $tipo): ?><option value="<?= htmlspecialchars($tipo) ?>"><?php endforeach; ?></datalist></div><div class="form-grupo"><label>Categoria</label><input name="categoria" value="<?= htmlspecialchars($_POST['categoria'] ?? $atividade['categoria'] ?? '') ?>"></div></div>
+    <div class="form-linha"><div class="form-grupo"><label>Capacidade total (0 = ilimitada)</label><input type="number" min="0" name="vagas" value="<?= (int)($_POST['vagas'] ?? $atividade['capacidadeTotal'] ?? $atividade['vagas'] ?? 0) ?>"></div><div class="form-grupo"><label>Vagas restantes (calculadas)</label><input type="number" min="0" name="vagas_disponiveis" value="<?= (int)($_POST['vagas_disponiveis'] ?? $atividade['vagas'] ?? 0) ?>" readonly></div></div>
     <label><input type="checkbox" name="controla_vagas" value="1" <?= !empty($_POST['controla_vagas']) || (($_SERVER['REQUEST_METHOD'] !== 'POST') && !empty($atividade['controlaVagas'])) ? 'checked' : '' ?>> Limitar vagas</label>
     <div class="form-linha"><div class="form-grupo"><label>Trilha</label><input name="trilha_nome" value="<?= htmlspecialchars($trilha) ?>"></div><div class="form-grupo"><label>Local cadastrado</label><select name="local_id"><option value="0">A definir</option><?php foreach ($locais as $localDisponivel): ?><option value="<?= (int)$localDisponivel['id'] ?>" <?= (int)$localDisponivel['id'] === $localId ? 'selected' : '' ?>><?= htmlspecialchars($localDisponivel['nome'] ?? '') ?></option><?php endforeach; ?></select></div></div>
     <div class="form-grupo"><label>Critério de frequência</label><select name="tipoFrequencia"><?php foreach (['CHECKIN','ENTRADA_SAIDA','MANUAL'] as $opcao): ?><option value="<?= $opcao ?>" <?= ($_POST['tipoFrequencia'] ?? $atividade['tipoFrequencia'] ?? 'CHECKIN') === $opcao ? 'selected' : '' ?>><?= htmlspecialchars($opcao) ?></option><?php endforeach; ?></select></div>

@@ -32,4 +32,10 @@ public class BuscarVinculoOrganizadorService implements BuscarVinculoOrganizador
         }
         return vinculoOrganizadorRepository.listarPorEvento(eventoId);
     }
+
+    @Override
+    public List<VinculoOrganizador> listarPorEventos(List<Integer> idsEventos) {
+        return idsEventos == null || idsEventos.isEmpty()
+                ? List.of() : vinculoOrganizadorRepository.listarPorEventos(idsEventos);
+    }
 }

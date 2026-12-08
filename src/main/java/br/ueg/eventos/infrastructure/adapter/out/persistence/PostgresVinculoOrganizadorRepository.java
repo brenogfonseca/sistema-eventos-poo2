@@ -2,6 +2,7 @@ package br.ueg.eventos.infrastructure.adapter.out.persistence;
 
 import br.ueg.eventos.application.port.out.VinculoOrganizadorRepositoryPort;
 import br.ueg.eventos.domain.model.VinculoOrganizador;
+import br.ueg.eventos.domain.exception.ConflitoNegocioException;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -64,6 +65,9 @@ public class PostgresVinculoOrganizadorRepository extends PostgresRepositorySupp
                     vinculo.isCriadorPrincipal()
             );
         } catch (SQLException e) {
+            if ("23505".equals(e.getSQLState())) {
+                throw new ConflitoNegocioException("Esse usuário já está vinculado como organizador do evento.");
+            }
             throw new IllegalStateException(
                     "Erro ao salvar o vínculo de organizador no PostgreSQL.", e
             );
@@ -106,6 +110,25 @@ public class PostgresVinculoOrganizadorRepository extends PostgresRepositorySupp
     }
 
     @Override
+    public List<VinculoOrganizador> listarPorEventos(List<Integer> idsEventos) {
+        if (idsEventos == null || idsEventos.isEmpty()) return List.of();
+        String marcadores = String.join(",", java.util.Collections.nCopies(idsEventos.size(), "?"));
+        String sql = "SELECT id, usuario_id, evento_id, criador_principal FROM vinculos_organizadores "
+                + "WHERE evento_id IN (" + marcadores + ") ORDER BY evento_id, id";
+        try (Connection connection = connectionFactory.abrirConexao();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            for (int i = 0; i < idsEventos.size(); i++) statement.setInt(i + 1, idsEventos.get(i));
+            try (ResultSet rs = statement.executeQuery()) {
+                List<VinculoOrganizador> resultado = new ArrayList<>();
+                while (rs.next()) resultado.add(mapear(rs));
+                return resultado;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Erro ao consultar a equipe de organizadores em lote.", e);
+        }
+    }
+
+    @Override
     public List<VinculoOrganizador> listarPorUsuario(Integer usuarioId) {
         return listarPor("usuario_id", usuarioId);
     }
@@ -125,6 +148,20 @@ public class PostgresVinculoOrganizadorRepository extends PostgresRepositorySupp
             throw new IllegalStateException(
                     "Erro ao excluir vínculos de organizador no PostgreSQL.", e
             );
+        }
+    }
+
+    @Override
+    public void remover(Integer usuarioId, Integer eventoId) {
+        if (usuarioId == null || eventoId == null) return;
+        try (Connection connection = connectionFactory.abrirConexao();
+             PreparedStatement statement = connection.prepareStatement(
+                     "DELETE FROM vinculos_organizadores WHERE usuario_id = ? AND evento_id = ? AND criador_principal = 0")) {
+            statement.setInt(1, usuarioId);
+            statement.setInt(2, eventoId);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Erro ao remover o co-organizador do evento.", e);
         }
     }
 

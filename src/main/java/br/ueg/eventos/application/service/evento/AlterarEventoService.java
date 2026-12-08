@@ -1,8 +1,11 @@
 package br.ueg.eventos.application.service.evento;
 
+
+import br.ueg.eventos.domain.exception.AcessoNegadoException;
 import br.ueg.eventos.application.port.in.evento.AlterarEventoPort;
 import br.ueg.eventos.application.port.out.EventoRepositoryPort;
 import br.ueg.eventos.application.port.out.AtividadeRepositoryPort;
+import br.ueg.eventos.application.port.out.CertificadoRepositoryPort;
 import br.ueg.eventos.application.port.out.InscricaoEventoRepositoryPort;
 import br.ueg.eventos.application.port.out.VinculoOrganizadorRepositoryPort;
 import br.ueg.eventos.domain.exception.RegraNegocioException;
@@ -25,26 +28,36 @@ public class AlterarEventoService implements AlterarEventoPort {
     private final VinculoOrganizadorRepositoryPort vinculoOrganizadorRepository;
     private final InscricaoEventoRepositoryPort inscricaoEventoRepository;
     private final AtividadeRepositoryPort atividadeRepository;
+    private final CertificadoRepositoryPort certificadoRepository;
 
     public AlterarEventoService(EventoRepositoryPort eventoRepository,
                                 VinculoOrganizadorRepositoryPort vinculoOrganizadorRepository) {
-        this(eventoRepository, vinculoOrganizadorRepository, null, null);
+        this(eventoRepository, vinculoOrganizadorRepository, null, null, null);
     }
 
     public AlterarEventoService(EventoRepositoryPort eventoRepository,
                                 VinculoOrganizadorRepositoryPort vinculoOrganizadorRepository,
                                 InscricaoEventoRepositoryPort inscricaoEventoRepository) {
-        this(eventoRepository, vinculoOrganizadorRepository, inscricaoEventoRepository, null);
+        this(eventoRepository, vinculoOrganizadorRepository, inscricaoEventoRepository, null, null);
     }
 
     public AlterarEventoService(EventoRepositoryPort eventoRepository,
                                 VinculoOrganizadorRepositoryPort vinculoOrganizadorRepository,
                                 InscricaoEventoRepositoryPort inscricaoEventoRepository,
                                 AtividadeRepositoryPort atividadeRepository) {
+        this(eventoRepository, vinculoOrganizadorRepository, inscricaoEventoRepository, atividadeRepository, null);
+    }
+
+    public AlterarEventoService(EventoRepositoryPort eventoRepository,
+                                VinculoOrganizadorRepositoryPort vinculoOrganizadorRepository,
+                                InscricaoEventoRepositoryPort inscricaoEventoRepository,
+                                AtividadeRepositoryPort atividadeRepository,
+                                CertificadoRepositoryPort certificadoRepository) {
         this.eventoRepository = eventoRepository;
         this.vinculoOrganizadorRepository = vinculoOrganizadorRepository;
         this.inscricaoEventoRepository = inscricaoEventoRepository;
         this.atividadeRepository = atividadeRepository;
+        this.certificadoRepository = certificadoRepository;
     }
 
     @Override
@@ -80,25 +93,19 @@ public class AlterarEventoService implements AlterarEventoPort {
                     .buscarPorUsuarioEEvento(executor.getId(), comando.idEvento.intValue());
 
             if (vinculoOpt.isEmpty()) {
-                throw new RegraNegocioException(
+                throw new AcessoNegadoException(
                         "Acesso negado: Apenas o organizador criador ou um Administrador podem alterar este evento.");
             }
 
-            VinculoOrganizador vinculo = vinculoOpt.get();
-            if (!vinculo.isCriadorPrincipal()) {
-                throw new RegraNegocioException(
-                        "Acesso negado: Apenas o organizador criador principal pode alterar este evento.");
-            }
+            // Co-organizadores vinculados também podem editar o evento; somente a remoção
+            // de vínculos e a exclusão permanecem reservadas ao criador principal.
         }
 
         // Validação de período e conflito com outros eventos
         Periodo novoPeriodo = new Periodo(comando.inicio, comando.fim);
         if (atividadeRepository != null) {
             for (br.ueg.eventos.domain.model.Atividade atividade : atividadeRepository.listarPorEvento(comando.idEvento)) {
-                java.time.LocalDateTime inicioAtividade = java.time.LocalDateTime.of(atividade.getData(), atividade.getHoraInicio());
-                java.time.LocalDateTime fimAtividade = java.time.LocalDateTime.of(atividade.getData(), atividade.getHoraFim());
-                if (fimAtividade.isBefore(inicioAtividade)) fimAtividade = fimAtividade.plusDays(1);
-                if (inicioAtividade.isBefore(novoPeriodo.getInicio()) || fimAtividade.isAfter(novoPeriodo.getFim())) {
+                if (!novoPeriodo.contem(atividade.getPeriodo())) {
                     throw new RegraNegocioException("O novo período do evento não pode deixar atividades fora da programação.");
                 }
             }
@@ -111,15 +118,19 @@ public class AlterarEventoService implements AlterarEventoPort {
                 throw new RegraNegocioException("A capacidade não pode ficar menor que o número de inscrições ativas.");
             }
         }
-        List<Evento> eventosExistentes = eventoRepository.listarTodos();
-        for (Evento e : eventosExistentes) {
-            // Ignora o próprio evento e eventos deletados ao verificar conflitos de agenda
-            if (!e.getId().equals(comando.idEvento) && !e.isDeletado()
-                    && !"CANCELADO".equals(e.getStatus()) && e.getPeriodo().conflitaCom(novoPeriodo)) {
-                throw new RegraNegocioException("Já existe outro evento marcado para este período.");
+        if (certificadoRepository != null && certificadoRepository.existePorEvento(comando.idEvento)) {
+            boolean regrasAlteradas = evento.isCertificado() != comando.certificado
+                    || !java.util.Objects.equals(evento.getCriterioFrequenciaCertificado(), comando.criterioFrequenciaCertificado)
+                    || evento.getFrequenciaMinima() != comando.frequenciaMinima
+                    || evento.getFrequenciaMinimaMinutos() != comando.frequenciaMinimaMinutos
+                    || !java.util.Objects.equals(evento.getModoCargaHorariaCertificado(), comando.modoCargaHorariaCertificado)
+                    || evento.getCargaHorariaFixaMinutos() != comando.cargaHorariaFixaMinutos
+                    || !java.util.Objects.equals(evento.getFusoHorario(), comando.fusoHorario);
+            if (regrasAlteradas) {
+                throw new RegraNegocioException(
+                        "As regras de certificado e o fuso horário não podem ser alterados após a emissão de certificados.");
             }
         }
-
         // Atualiza os dados respeitando o encapsulamento e proteção de invariantes do domínio
         evento.atualizarDados(comando.titulo, comando.descricao, novoPeriodo, comando.capacidade);
         if (comando.certificado) {
@@ -132,6 +143,7 @@ public class AlterarEventoService implements AlterarEventoPort {
         if (comando.inscricoesAbertas) evento.abrirInscricoes();
         else evento.fecharInscricoes();
         evento.configurarPublicacao(comando.modalidade, comando.status, comando.fusoHorario);
+        evento.configurarModoInscricao(comando.modoInscricao, comando.controlaVagasEvento);
         evento.configurarPrazoCancelamento(comando.prazoCancelamento);
 
         return eventoRepository.salvar(evento);

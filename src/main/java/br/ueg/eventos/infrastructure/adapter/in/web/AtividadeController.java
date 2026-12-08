@@ -1,8 +1,10 @@
 package br.ueg.eventos.infrastructure.adapter.in.web;
 
 import br.ueg.eventos.application.port.in.atividade.*;
+import br.ueg.eventos.application.port.in.atividade.ConsultarProgramacaoPort;
 import br.ueg.eventos.domain.exception.AcessoNegadoException;
 import br.ueg.eventos.domain.exception.RegraNegocioException;
+import br.ueg.eventos.domain.exception.ConflitoNegocioException;
 import br.ueg.eventos.domain.model.Atividade;
 import br.ueg.eventos.domain.model.Local;
 import br.ueg.eventos.domain.model.TipoFrequenciaEnum;
@@ -11,6 +13,8 @@ import br.ueg.eventos.domain.model.Trilha;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -19,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 
 public class AtividadeController {
+    private static final Logger LOGGER = LoggerFactory.getLogger(AtividadeController.class);
 
     private final CadastrarAtividadePort cadastrarAtividadePort;
     private final AtualizarAtividadePort atualizarAtividadePort;
@@ -27,6 +32,7 @@ public class AtividadeController {
     private final ListarAtividadesPorEventoPort listarAtividadesPorEventoPort;
     private final EventoAuthorization autorizacao;
     private final ConsultarConflitosLocalAtividadePort consultarConflitosPort;
+    private final ConsultarProgramacaoPort consultarProgramacaoPort;
 
     public AtividadeController(
             CadastrarAtividadePort cadastrarAtividadePort,
@@ -35,7 +41,8 @@ public class AtividadeController {
             BuscarAtividadePorIdPort buscarAtividadePorIdPort,
             ListarAtividadesPorEventoPort listarAtividadesPorEventoPort,
             EventoAuthorization autorizacao,
-            ConsultarConflitosLocalAtividadePort consultarConflitosPort) {
+            ConsultarConflitosLocalAtividadePort consultarConflitosPort,
+            ConsultarProgramacaoPort consultarProgramacaoPort) {
 
         this.cadastrarAtividadePort = cadastrarAtividadePort;
         this.atualizarAtividadePort = atualizarAtividadePort;
@@ -44,6 +51,7 @@ public class AtividadeController {
         this.listarAtividadesPorEventoPort = listarAtividadesPorEventoPort;
         this.autorizacao = autorizacao;
         this.consultarConflitosPort = consultarConflitosPort;
+        this.consultarProgramacaoPort = consultarProgramacaoPort;
     }
 
     public void registerRoutes(Javalin app) {
@@ -53,6 +61,7 @@ public class AtividadeController {
         app.get("/atividades/{id}", this::buscarPorId);
         app.get("/atividades/evento/{idEvento}",
                 this::listarPorEvento);
+        app.get("/programacao", this::consultarProgramacaoPublica);
     }
 
     static class AtividadeRequest {
@@ -64,14 +73,18 @@ public class AtividadeController {
         public String horaFim;
         public String data;
         public boolean controlaVagas;
+        public int capacidadeTotal;
         public int vagas;
         public String tipo;
+        public String categoria;
         public TipoFrequenciaEnum tipoFrequencia;
         public MetodoIdentificacaoCheckinEnum metodoIdentificacaoCheckin;
         public Trilha trilha;
     }
 
     private Atividade converter(AtividadeRequest request, Long id) {
+        int capacidadeTotal = request.capacidadeTotal > 0 ? request.capacidadeTotal : request.vagas;
+        int vagas = request.controlaVagas ? Math.min(request.vagas, capacidadeTotal) : request.vagas;
         Atividade atividade = new Atividade(
                 id,
                 request.nome,
@@ -81,7 +94,8 @@ public class AtividadeController {
                 LocalTime.parse(request.horaFim),
                 LocalDate.parse(request.data),
                 request.controlaVagas,
-                request.vagas,
+                capacidadeTotal,
+                vagas,
                 request.tipo,
                 request.tipoFrequencia,
                 request.trilha,
@@ -90,6 +104,7 @@ public class AtividadeController {
                         : request.metodoIdentificacaoCheckin
         );
         atividade.alterarDescricao(request.descricao);
+        atividade.alterarCategoria(request.categoria);
         return atividade;
     }
 
@@ -107,15 +122,12 @@ public class AtividadeController {
 
         } catch (AcessoNegadoException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
-        } catch (RegraNegocioException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (java.time.format.DateTimeParseException e) {
+        } catch (ConflitoNegocioException e) {
+            ctx.status(HttpStatus.CONFLICT).result(e.getMessage());
+        } catch (RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); } catch (java.time.format.DateTimeParseException e) {
             ctx.status(HttpStatus.BAD_REQUEST)
                     .result("Data ou horário inválido.");
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .result("Erro interno: " + e.getMessage());
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void atualizar(Context ctx) {
@@ -134,18 +146,15 @@ public class AtividadeController {
 
         } catch (AcessoNegadoException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
-        } catch (RegraNegocioException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (NumberFormatException e) {
+        } catch (ConflitoNegocioException e) {
+            ctx.status(HttpStatus.CONFLICT).result(e.getMessage());
+        } catch (RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); } catch (NumberFormatException e) {
             ctx.status(HttpStatus.BAD_REQUEST)
                     .result("O id da atividade deve ser válido.");
         } catch (java.time.format.DateTimeParseException e) {
             ctx.status(HttpStatus.BAD_REQUEST)
                     .result("Data ou horário inválido.");
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .result("Erro interno: " + e.getMessage());
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private Map<String, Object> respostaAtividade(Atividade atividade) {
@@ -161,6 +170,8 @@ public class AtividadeController {
         resposta.put("controlaVagas", atividade.isControlaVagas());
         resposta.put("vagas", atividade.getVagas());
         resposta.put("tipo", atividade.getTipo());
+        resposta.put("categoria", atividade.getCategoria());
+        resposta.put("capacidadeTotal", atividade.getCapacidadeTotal());
         resposta.put("tipoFrequencia", atividade.getTipoFrequencia());
         resposta.put("metodoIdentificacaoCheckin", atividade.getMetodoIdentificacaoCheckin());
         resposta.put("trilha", atividade.getTrilha());
@@ -169,13 +180,9 @@ public class AtividadeController {
     }
 
     private Integer extrairUsuarioId(Context ctx) {
-        try {
-            int id = Integer.parseInt(ctx.header("X-Usuario-Id"));
-            if (id <= 0) throw new NumberFormatException();
-            return id;
-        } catch (Exception e) {
-            throw new AcessoNegadoException("Informe o organizador autenticado no cabeçalho X-Usuario-Id.");
-        }
+        Integer id = ctx.attribute(BearerAuthenticationFilter.ATTRIBUTE_USER_ID);
+        if (id == null || id <= 0) throw new AcessoNegadoException("Sessão autenticada obrigatória.");
+        return id;
     }
 
     private void excluir(Context ctx) {
@@ -190,15 +197,10 @@ public class AtividadeController {
 
         } catch (AcessoNegadoException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
-        } catch (RegraNegocioException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (NumberFormatException e) {
+        } catch (RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); } catch (NumberFormatException e) {
             ctx.status(HttpStatus.BAD_REQUEST)
                     .result("O id da atividade deve ser válido.");
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .result("Erro interno: " + e.getMessage());
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void buscarPorId(Context ctx) {
@@ -213,15 +215,10 @@ public class AtividadeController {
 
         } catch (AcessoNegadoException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
-        } catch (RegraNegocioException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (NumberFormatException e) {
+        } catch (RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); } catch (NumberFormatException e) {
             ctx.status(HttpStatus.BAD_REQUEST)
                     .result("O id da atividade deve ser válido.");
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .result("Erro interno: " + e.getMessage());
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void listarPorEvento(Context ctx) {
@@ -232,18 +229,58 @@ public class AtividadeController {
             autorizacao.exigirLeituraDaProgramacao(ctx, idEvento);
 
             ctx.status(HttpStatus.OK)
-                    .json(listarAtividadesPorEventoPort.executar(idEvento));
+                    .json(filtrar(listarAtividadesPorEventoPort.executar(idEvento), ctx));
 
         } catch (AcessoNegadoException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
-        } catch (RegraNegocioException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (NumberFormatException e) {
+        } catch (RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); } catch (NumberFormatException e) {
             ctx.status(HttpStatus.BAD_REQUEST)
                     .result("O id do evento deve ser válido.");
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .result("Erro interno: " + e.getMessage());
-        }
+        } catch (java.time.format.DateTimeParseException e) {
+            ctx.status(HttpStatus.BAD_REQUEST).result("Data ou horário de filtro inválido.");
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
+    }
+
+    private void consultarProgramacaoPublica(Context ctx) {
+        try {
+            if (consultarProgramacaoPort == null) {
+                ctx.status(HttpStatus.SERVICE_UNAVAILABLE).result("Consulta geral da programação não está configurada.");
+                return;
+            }
+            String evento = ctx.queryParam("eventoId");
+            Long idEvento = evento == null || evento.isBlank() ? null : Long.valueOf(evento);
+            var filtros = new ConsultarProgramacaoPort.Filtros(idEvento,
+                    ctx.queryParam("data"), ctx.queryParam("horaInicio"), ctx.queryParam("trilha"),
+                    ctx.queryParam("tipo"), ctx.queryParam("categoria"), ctx.queryParam("local"));
+            ctx.status(HttpStatus.OK).json(consultarProgramacaoPort.executar(filtros));
+        } catch (NumberFormatException e) {
+            ctx.status(HttpStatus.BAD_REQUEST).result("O filtro eventoId deve ser numérico.");
+        } catch (java.time.format.DateTimeParseException e) {
+            ctx.status(HttpStatus.BAD_REQUEST).result("Data ou horário de filtro inválido.");
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
+    }
+
+    private List<Atividade> filtrar(List<Atividade> atividades, Context ctx) {
+        String data = ctx.queryParam("data");
+        if (data != null && !data.isBlank()) java.time.LocalDate.parse(data);
+        String hora = ctx.queryParam("horaInicio");
+        LocalTime horaMinima = hora == null || hora.isBlank() ? null : LocalTime.parse(hora);
+        String trilha = ctx.queryParam("trilha");
+        String tipo = ctx.queryParam("tipo");
+        String categoria = ctx.queryParam("categoria");
+        String local = ctx.queryParam("local");
+        return atividades.stream()
+                .filter(a -> data == null || data.isBlank() || a.getData().toString().equals(data))
+                .filter(a -> horaMinima == null || !a.getHoraInicio().isBefore(horaMinima))
+                .filter(a -> corresponde(a.getTrilha() == null ? null : a.getTrilha().getNome(), trilha))
+                .filter(a -> corresponde(a.getTipo(), tipo))
+                .filter(a -> corresponde(a.getCategoria(), categoria))
+                .filter(a -> corresponde(a.getLocal() == null ? null : a.getLocal().getNome(), local))
+                .toList();
+    }
+
+    private boolean corresponde(String valor, String filtro) {
+        return filtro == null || filtro.isBlank() || valor != null
+                && valor.toLowerCase(java.util.Locale.ROOT).contains(filtro.trim().toLowerCase(java.util.Locale.ROOT));
     }
 }

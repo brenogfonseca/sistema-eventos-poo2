@@ -23,6 +23,8 @@ public final class PessoaProgramacaoController {
 
     public void registerRoutes(Javalin app) {
         app.post("/atividades/{id}/pessoas", this::vincular);
+        app.put("/atividades/{id}/pessoas/{idPessoa}", this::atualizar);
+        app.delete("/atividades/{id}/pessoas/{idPessoa}", this::remover);
         app.get("/atividades/{id}/pessoas", this::listar);
         app.get("/eventos/{id}/pessoas-programacao", this::listarPorEvento);
     }
@@ -32,6 +34,7 @@ public final class PessoaProgramacaoController {
         public String organizacao;
         public String biografia;
         public String fotoUrl;
+        public String email;
         public String papel;
     }
 
@@ -39,17 +42,14 @@ public final class PessoaProgramacaoController {
         try {
             PessoaRequest request = ctx.bodyAsClass(PessoaRequest.class);
             PessoaProgramacao pessoa = new PessoaProgramacao(request.nome, request.organizacao,
-                    request.biografia, request.fotoUrl);
-            int idUsuario = Integer.parseInt(ctx.header("X-Usuario-Id"));
+                    request.biografia, request.fotoUrl, request.email);
+            Integer idUsuario = ctx.attribute(BearerAuthenticationFilter.ATTRIBUTE_USER_ID);
+            if (idUsuario == null) throw new AcessoNegadoException("Sessão autenticada obrigatória.");
             var criado = pessoas.executar(Long.valueOf(ctx.pathParam("id")), pessoa, request.papel, idUsuario);
             ctx.status(HttpStatus.CREATED).json(criado);
         } catch (AcessoNegadoException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
-        } catch (RegraNegocioException | NumberFormatException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Não foi possível vincular a pessoa à atividade.");
-        }
+        } catch (RegraNegocioException | NumberFormatException e) { ApiExceptionHandler.responder(e, ctx); } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void listar(Context ctx) {
@@ -59,9 +59,36 @@ public final class PessoaProgramacaoController {
             ctx.status(HttpStatus.OK).json(pessoas.listar(idAtividade));
         } catch (AcessoNegadoException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
+        } catch (RegraNegocioException | NumberFormatException e) { ApiExceptionHandler.responder(e, ctx); }
+    }
+
+    private void atualizar(Context ctx) {
+        try {
+            PessoaRequest request = ctx.bodyAsClass(PessoaRequest.class);
+            PessoaProgramacao pessoa = new PessoaProgramacao(request.nome, request.organizacao,
+                    request.biografia, request.fotoUrl, request.email);
+            Integer idUsuario = ctx.attribute(BearerAuthenticationFilter.ATTRIBUTE_USER_ID);
+            var atualizada = pessoas.atualizar(Long.valueOf(ctx.pathParam("id")),
+                    Long.valueOf(ctx.pathParam("idPessoa")), pessoa, request.papel, idUsuario);
+            ctx.status(HttpStatus.OK).json(atualizada);
+        } catch (AcessoNegadoException e) {
+            ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
         } catch (RegraNegocioException | NumberFormatException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        }
+            ApiExceptionHandler.responder(e, ctx);
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
+    }
+
+    private void remover(Context ctx) {
+        try {
+            Integer idUsuario = ctx.attribute(BearerAuthenticationFilter.ATTRIBUTE_USER_ID);
+            pessoas.remover(Long.valueOf(ctx.pathParam("id")),
+                    Long.valueOf(ctx.pathParam("idPessoa")), idUsuario);
+            ctx.status(HttpStatus.NO_CONTENT);
+        } catch (AcessoNegadoException e) {
+            ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
+        } catch (RegraNegocioException | NumberFormatException e) {
+            ApiExceptionHandler.responder(e, ctx);
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void listarPorEvento(Context ctx) {
@@ -71,8 +98,6 @@ public final class PessoaProgramacaoController {
             ctx.status(HttpStatus.OK).json(pessoas.listarPorEvento(idEvento));
         } catch (AcessoNegadoException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
-        } catch (RegraNegocioException | NumberFormatException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        }
+        } catch (RegraNegocioException | NumberFormatException e) { ApiExceptionHandler.responder(e, ctx); }
     }
 }

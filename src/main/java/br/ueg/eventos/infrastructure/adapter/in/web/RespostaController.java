@@ -3,45 +3,37 @@ package br.ueg.eventos.infrastructure.adapter.in.web;
 import br.ueg.eventos.application.port.in.resposta.AtualizarRespostaPort;
 import br.ueg.eventos.application.port.in.resposta.AtualizarRespostaPort.ComandoAtualizarResposta;
 import br.ueg.eventos.application.port.in.resposta.BuscarRespostaPort;
+import br.ueg.eventos.application.port.in.questionario.ConsultarResultadosQuestionarioPort;
 import br.ueg.eventos.application.port.in.resposta.CriarRespostaPort;
 import br.ueg.eventos.application.port.in.resposta.CriarRespostaPort.ComandoCriarResposta;
 import br.ueg.eventos.application.port.in.resposta.RemoverRespostaPort;
-import br.ueg.eventos.application.port.out.QuestaoRepositoryPort;
-import br.ueg.eventos.application.port.out.QuestionarioRepositoryPort;
 import br.ueg.eventos.domain.exception.AcessoNegadoException;
 import br.ueg.eventos.domain.exception.RegraNegocioException;
 import br.ueg.eventos.domain.model.Resposta;
-import br.ueg.eventos.domain.model.Questao;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
 
-import java.util.List;
+import java.util.Optional;
 
 public class RespostaController {
 
     private final CriarRespostaPort criarRespostaPort;
     private final AtualizarRespostaPort atualizarRespostaPort;
     private final RemoverRespostaPort removerRespostaPort;
-    private final BuscarRespostaPort buscarRespostasPorQuestaoPort;
-    private final QuestaoRepositoryPort questoes;
-    private final QuestionarioRepositoryPort questionarios;
+    private final ConsultarResultadosQuestionarioPort consultarResultados;
     private final EventoAuthorization autorizacao;
 
     public RespostaController(
             CriarRespostaPort criarRespostaPort,
             AtualizarRespostaPort atualizarRespostaPort,
             RemoverRespostaPort removerRespostaPort,
-            BuscarRespostaPort buscarRespostasPorQuestaoPort,
-            QuestaoRepositoryPort questoes,
-            QuestionarioRepositoryPort questionarios,
+            ConsultarResultadosQuestionarioPort consultarResultados,
             EventoAuthorization autorizacao) {
         this.criarRespostaPort = criarRespostaPort;
         this.atualizarRespostaPort = atualizarRespostaPort;
         this.removerRespostaPort = removerRespostaPort;
-        this.buscarRespostasPorQuestaoPort = buscarRespostasPorQuestaoPort;
-        this.questoes = questoes;
-        this.questionarios = questionarios;
+        this.consultarResultados = consultarResultados;
         this.autorizacao = autorizacao;
     }
 
@@ -50,6 +42,7 @@ public class RespostaController {
         app.put("/respostas/{id}", this::atualizarResposta);
         app.delete("/respostas/{id}", this::removerResposta);
         app.get("/respostas/questao/{idQuestao}", this::buscarPorQuestao);
+        app.get("/respostas/questao/{idQuestao}/minha", this::minhaResposta);
     }
 
     // DTO para Criação (recebe a questão, usuário e o valor)
@@ -78,11 +71,7 @@ public class RespostaController {
 
         } catch (AcessoNegadoException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
-        } catch (RegraNegocioException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno: " + e.getMessage());
-        }
+        } catch (RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void atualizarResposta(Context ctx) {
@@ -103,11 +92,7 @@ public class RespostaController {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
         } catch (NumberFormatException e) {
             ctx.status(HttpStatus.BAD_REQUEST).result("ID da resposta inválido.");
-        } catch (RegraNegocioException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno: " + e.getMessage());
-        }
+        } catch (RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void removerResposta(Context ctx) {
@@ -119,34 +104,32 @@ public class RespostaController {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
         } catch (NumberFormatException e) {
             ctx.status(HttpStatus.BAD_REQUEST).result("ID da resposta inválido.");
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno: " + e.getMessage());
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void buscarPorQuestao(Context ctx) {
         try {
             Long idQuestao = Long.valueOf(ctx.pathParam("idQuestao"));
             autorizacao.exigirGerenciadorDaQuestao(ctx, idQuestao);
-            List<Resposta> respostas = buscarRespostasPorQuestaoPort.executar(idQuestao);
-            Questao questao = questoes.buscarPorId(idQuestao)
-                    .orElseThrow(() -> new RegraNegocioException("Questão não encontrada."));
-            var questionario = questionarios.buscarPorId(questao.getIdQuestionario().longValue())
-                    .orElseThrow(() -> new RegraNegocioException("Questionário não encontrado."));
-            if (questionario.isAnonimo()) {
-                ctx.status(HttpStatus.OK).json(respostas.stream()
-                        .map(r -> new RespostaAnonima(r.getId(), r.getValor())).toList());
-            } else {
-                ctx.status(HttpStatus.OK).json(respostas);
-            }
+            ctx.status(HttpStatus.OK).json(consultarResultados.executarPorQuestao(idQuestao));
         } catch (AcessoNegadoException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
         } catch (NumberFormatException e) {
             ctx.status(HttpStatus.BAD_REQUEST).result("ID da questão inválido.");
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno: " + e.getMessage());
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
-    public record RespostaAnonima(Integer id, String valor) { }
+    private void minhaResposta(Context ctx) {
+        try {
+            Long idQuestao = Long.valueOf(ctx.pathParam("idQuestao"));
+            Integer idUsuario = autorizacao.usuarioAutenticado(ctx);
+            if (idUsuario == null) throw new AcessoNegadoException("É necessário entrar na conta para consultar sua resposta.");
+            Optional<Resposta> resposta = consultarResultados.minhaResposta(idQuestao, idUsuario);
+            if (resposta.isPresent()) ctx.status(HttpStatus.OK).json(resposta.get());
+            else ctx.status(HttpStatus.NO_CONTENT);
+        } catch (AcessoNegadoException e) {
+            ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
+        } catch (NumberFormatException | RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); }
+    }
+
 }

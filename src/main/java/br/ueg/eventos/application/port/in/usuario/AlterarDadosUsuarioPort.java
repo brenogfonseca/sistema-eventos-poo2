@@ -17,12 +17,18 @@ public interface AlterarDadosUsuarioPort {
         public final Integer idAlvo;
         public final String novoNome;
         public final String novoEmail;
+        public final String novoCpf;
 
         public ComandoAlterarDados(Integer idExecutor, Integer idAlvo, String novoNome, String novoEmail) {
+            this(idExecutor, idAlvo, novoNome, novoEmail, null);
+        }
+
+        public ComandoAlterarDados(Integer idExecutor, Integer idAlvo, String novoNome, String novoEmail, String novoCpf) {
             this.idExecutor = idExecutor;
             this.idAlvo = idAlvo;
             this.novoNome = novoNome;
             this.novoEmail = novoEmail;
+            this.novoCpf = novoCpf;
         }
     }
 

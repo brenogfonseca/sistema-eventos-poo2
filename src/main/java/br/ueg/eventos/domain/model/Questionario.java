@@ -13,6 +13,7 @@ public class Questionario {
     private List<Questao> questoes;
     private boolean anonimo;
     private boolean publicado;
+    private boolean permiteEdicao;
 
 // Construtor para CRIAR um novo questionário (sem ID)
     public Questionario(Integer idAtividade, String titulo) {
@@ -20,6 +21,11 @@ public class Questionario {
     }
 
     public Questionario(Integer idAtividade, String titulo, boolean anonimo, boolean publicado) {
+        this(idAtividade, titulo, anonimo, publicado, false);
+    }
+
+    public Questionario(Integer idAtividade, String titulo, boolean anonimo, boolean publicado,
+                        boolean permiteEdicao) {
         if (idAtividade == null || idAtividade <= 0) {
             throw new RegraNegocioException("O questionário deve obrigatoriamente estar vinculado a um ID de atividade válido.");
         }
@@ -29,6 +35,7 @@ public class Questionario {
         this.questoes = new ArrayList<>();
         this.anonimo = anonimo;
         this.publicado = publicado;
+        this.permiteEdicao = permiteEdicao;
     }
 
     // Construtor para RECUPERAR do banco (com ID)
@@ -41,6 +48,11 @@ public class Questionario {
         this(idAtividade, titulo, anonimo, publicado);
         this.id = id;
     }
+    public Questionario(Integer id, Integer idAtividade, String titulo, boolean anonimo,
+                        boolean publicado, boolean permiteEdicao) {
+        this(idAtividade, titulo, anonimo, publicado, permiteEdicao);
+        this.id = id;
+    }
     // Permite reconfigurar/atualizar o título do questionário.
     public void alterarTitulo(String novoTitulo) {
         setTituloComValidacao(novoTitulo);
@@ -49,6 +61,12 @@ public class Questionario {
     public void configurarAvaliacao(boolean anonimo, boolean publicado) {
         this.anonimo = anonimo;
         this.publicado = publicado;
+    }
+
+    public void configurarAvaliacao(boolean anonimo, boolean publicado, boolean permiteEdicao) {
+        this.anonimo = anonimo;
+        this.publicado = publicado;
+        this.permiteEdicao = permiteEdicao;
     }
 
     // Centraliza a validação das invariantes do título.
@@ -94,4 +112,5 @@ public class Questionario {
     }
     public boolean isAnonimo() { return anonimo; }
     public boolean isPublicado() { return publicado; }
+    public boolean isPermiteEdicao() { return permiteEdicao; }
 }

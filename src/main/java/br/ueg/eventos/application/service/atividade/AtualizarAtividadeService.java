@@ -3,10 +3,13 @@ package br.ueg.eventos.application.service.atividade;
 import br.ueg.eventos.application.port.in.atividade.AtualizarAtividadePort;
 import br.ueg.eventos.application.port.out.AtividadeRepositoryPort;
 import br.ueg.eventos.application.port.out.EventoRepositoryPort;
+import br.ueg.eventos.application.port.out.FrequenciaRepositoryPort;
+import br.ueg.eventos.application.port.out.InscricaoRepositoryPort;
 import br.ueg.eventos.application.port.out.UsuarioRepositoryPort;
 import br.ueg.eventos.application.port.out.VinculoOrganizadorRepositoryPort;
 import br.ueg.eventos.domain.exception.AcessoNegadoException;
 import br.ueg.eventos.domain.exception.RegraNegocioException;
+import br.ueg.eventos.domain.exception.ConflitoNegocioException;
 import br.ueg.eventos.domain.model.Atividade;
 import br.ueg.eventos.domain.model.Evento;
 import br.ueg.eventos.domain.model.Perfil;
@@ -18,16 +21,30 @@ public class AtualizarAtividadeService
     private final EventoRepositoryPort eventoRepository;
     private final UsuarioRepositoryPort usuarioRepository;
     private final VinculoOrganizadorRepositoryPort vinculoRepository;
+    private final InscricaoRepositoryPort inscricoes;
+    private final FrequenciaRepositoryPort frequencias;
 
     public AtualizarAtividadeService(
             AtividadeRepositoryPort atividadeRepository,
             EventoRepositoryPort eventoRepository,
             UsuarioRepositoryPort usuarioRepository,
             VinculoOrganizadorRepositoryPort vinculoRepository) {
+        this(atividadeRepository, eventoRepository, usuarioRepository, vinculoRepository, null, null);
+    }
+
+    public AtualizarAtividadeService(
+            AtividadeRepositoryPort atividadeRepository,
+            EventoRepositoryPort eventoRepository,
+            UsuarioRepositoryPort usuarioRepository,
+            VinculoOrganizadorRepositoryPort vinculoRepository,
+            InscricaoRepositoryPort inscricoes,
+            FrequenciaRepositoryPort frequencias) {
         this.atividadeRepository = atividadeRepository;
         this.eventoRepository = eventoRepository;
         this.usuarioRepository = usuarioRepository;
         this.vinculoRepository = vinculoRepository;
+        this.inscricoes = inscricoes;
+        this.frequencias = frequencias;
     }
 
     @Override
@@ -42,7 +59,7 @@ public class AtualizarAtividadeService
                     "A atividade é obrigatória.");
         }
 
-        atividadeRepository.buscarPorId(id)
+        Atividade existente = atividadeRepository.buscarPorId(id)
                 .orElseThrow(() -> new RegraNegocioException(
                         "Atividade não encontrada."));
 
@@ -59,13 +76,29 @@ public class AtualizarAtividadeService
         autorizar(idExecutor, evento.getId());
         CadastrarAtividadeService.validarPeriodoNoEvento(atividade, evento);
 
+        if (!evento.getId().equals(existente.getEventoId()))
+            throw new RegraNegocioException("Não é permitido transferir a atividade para outro evento.");
+
         if (atividade.getId() != null
                 && !id.equals(atividade.getId())) {
             throw new RegraNegocioException(
                     "O id da atividade não corresponde ao id informado.");
         }
 
-        return atividadeRepository.salvar(atividade);
+        long inscricoesAtivas = inscricoes == null ? 0 : inscricoes.contarAtivasPorAtividade(id);
+        if (frequencias != null && inscricoes != null) {
+            var idsInscricoes = inscricoes.listarPorAtividade(id).stream()
+                    .map(inscricao -> Math.toIntExact(inscricao.getId())).toList();
+            if (frequencias.existemPorInscricoes(idsInscricoes)) {
+                boolean criterioMudou = !java.util.Objects.equals(existente.getTipoFrequencia(), atividade.getTipoFrequencia());
+                boolean periodoMudou = !java.util.Objects.equals(existente.getPeriodo(), atividade.getPeriodo());
+                if (criterioMudou || periodoMudou)
+                    throw new ConflitoNegocioException(
+                            "O critério de frequência e o horário não podem ser alterados após o primeiro registro de presença.");
+            }
+        }
+        existente.atualizarDados(atividade, inscricoesAtivas);
+        return atividadeRepository.salvar(existente);
     }
 
     private void autorizar(Integer idExecutor, Long idEvento) {

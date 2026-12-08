@@ -14,10 +14,11 @@
  *      - Se NÃO for administrador e NEM organizador, os botões de "Editar" e "Excluir"
  *        ficam OCULTOS, evitando tentativas indevidas.
  *   4. Ao acionar "Excluir", o formulário envia POST para esta página que chama:
- *      DELETE /eventos/{id} passando usuarioExecutorId e header X-Usuario-Id.
+ *      DELETE /eventos/{id} com sessão bearer autenticada.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 require_once __DIR__ . '/api_service.php';
+iniciar_sessao();
 iniciar_sessao();
 
 $usuarioAtual = usuario_logado();
@@ -26,6 +27,12 @@ $ehAdmin = eh_administrador();
 
 $mensagemSucesso = '';
 $mensagemErro = '';
+$feedback = $_SESSION['eventos_feedback'] ?? null;
+unset($_SESSION['eventos_feedback']);
+if ($feedback) {
+    if (!empty($feedback['sucesso'])) $mensagemSucesso = $feedback['mensagem'];
+    else $mensagemErro = $feedback['mensagem'];
+}
 
 // Trata mensagens passadas por query string
 if (isset($_GET['criado'])) {
@@ -42,23 +49,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['acao']) && $_POST['ac
     $idEventoExcluir = (int)($_POST['id_evento'] ?? 0);
 
     if ($idEventoExcluir > 0) {
-        // Envia usuarioExecutorId no corpo JSON e no header X-Usuario-Id
-        $dados = [
-            'usuarioExecutorId' => $idUsuarioLogado
-        ];
-
         $respDelete = chamar_api(
             'DELETE',
             "/eventos/{$idEventoExcluir}",
-            $dados,
+            null,
             headers_autenticados()
         );
 
         if ($respDelete['erro']) {
-            $mensagemErro = $respDelete['msg_erro'] ?: 'Não foi possível excluir o evento.';
+            $_SESSION['eventos_feedback'] = ['sucesso' => false, 'mensagem' => $respDelete['msg_erro'] ?: 'Não foi possível excluir o evento.'];
         } else {
-            $mensagemSucesso = "Evento #{$idEventoExcluir} excluído com sucesso!";
+            $_SESSION['eventos_feedback'] = ['sucesso' => true, 'mensagem' => "Evento #{$idEventoExcluir} excluído com sucesso!"];
         }
+        header('Location: eventos.php');
+        exit;
     }
 }
 
@@ -90,6 +94,7 @@ ob_start();
             + Criar Novo Evento
         </a>
     <?php endif; ?>
+    <a href="programacao.php" class="btn btn-secundario">Programação geral</a>
 </div>
 
 <!-- Alertas de sucesso e erro -->
@@ -106,6 +111,18 @@ ob_start();
         ⚠️ <?= htmlspecialchars($erroApi) ?>
         <br><small>Verifique se o servidor Java está rodando em http://localhost:8080</small>
     </div>
+<?php endif; ?>
+
+<?php if (!empty($eventos)): ?>
+<section class="card mb-md">
+    <h2>Encontrar evento</h2>
+    <div class="form-linha-3">
+        <div class="form-grupo"><label for="filtro-evento-texto">Nome ou descrição</label><input type="search" id="filtro-evento-texto" placeholder="Buscar"></div>
+        <div class="form-grupo"><label for="filtro-evento-modalidade">Modalidade</label><select id="filtro-evento-modalidade"><option value="">Todas</option><option value="presencial">Presencial</option><option value="online">Online</option><option value="hibrido">Híbrido</option></select></div>
+        <div class="form-grupo"><label for="filtro-evento-status">Status</label><select id="filtro-evento-status"><option value="">Todos</option><option value="publicado">Publicado</option><option value="encerrado">Encerrado</option><option value="cancelado">Cancelado</option><option value="rascunho">Rascunho</option></select></div>
+    </div>
+    <p id="filtro-evento-contagem" class="text-muted" aria-live="polite"></p>
+</section>
 <?php endif; ?>
 
 <!-- Mensagem se não há eventos -->
@@ -139,7 +156,7 @@ ob_start();
         // Usuário pode gerenciar (editar/excluir) se for Administrador OU Organizador do evento
         $podeGerenciar = $ehAdmin || $ehOrganizadorDesteEvento;
     ?>
-        <div class="card-evento" id="evento-<?= (int)$idEvento ?>">
+        <div class="card-evento linha-evento" id="evento-<?= (int)$idEvento ?>" data-texto="<?= htmlspecialchars(mb_strtolower($titulo . ' ' . $descricao, 'UTF-8')) ?>" data-modalidade="<?= htmlspecialchars(strtolower($evento['modalidade'] ?? '')) ?>" data-status="<?= htmlspecialchars(strtolower($evento['status'] ?? '')) ?>">
             <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
                 <h3><?= htmlspecialchars($titulo) ?></h3>
                 <?php if ($ehOrganizadorDesteEvento): ?>
@@ -152,6 +169,9 @@ ob_start();
             <div class="evento-meta">
                 <span>📆 <?= htmlspecialchars($dataInicio) ?> → <?= htmlspecialchars($dataFim) ?></span>
                 <span>👥 Capacidade: <?= htmlspecialchars((string)$capacidade) ?></span>
+                <span class="badge badge-<?= strtolower($evento['status'] ?? 'publicado') ?>">Status: <?= htmlspecialchars($evento['status'] ?? 'PUBLICADO') ?></span>
+                <span><?= htmlspecialchars($evento['modalidade'] ?? 'PRESENCIAL') ?></span>
+                <span><?= !empty($evento['inscricoesAbertas']) ? 'Inscrições abertas' : 'Inscrições fechadas' ?></span>
             </div>
 
             <?php if ($descricao): ?>
@@ -200,6 +220,29 @@ ob_start();
         </div>
     <?php endforeach; ?>
 </div>
+
+<script>
+(() => {
+    const texto = document.getElementById('filtro-evento-texto');
+    const modalidade = document.getElementById('filtro-evento-modalidade');
+    const status = document.getElementById('filtro-evento-status');
+    const cards = [...document.querySelectorAll('.linha-evento')];
+    const contagem = document.getElementById('filtro-evento-contagem');
+    function filtrar() {
+        let visiveis = 0;
+        for (const card of cards) {
+            const ok = (!texto?.value || card.dataset.texto.includes(texto.value.toLocaleLowerCase()))
+                && (!modalidade?.value || card.dataset.modalidade === modalidade.value)
+                && (!status?.value || card.dataset.status === status.value);
+            card.hidden = !ok;
+            if (ok) visiveis++;
+        }
+        if (contagem) contagem.textContent = `${visiveis} evento(s) encontrado(s).`;
+    }
+    [texto, modalidade, status].forEach(campo => campo?.addEventListener('input', filtrar));
+    filtrar();
+})();
+</script>
 
 <?php
 $conteudo    = ob_get_clean();

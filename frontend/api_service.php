@@ -31,7 +31,7 @@ define('API_BASE_URL', rtrim($apiBaseUrlConfigurada, '/'));
  * @param string      $metodo   Método HTTP: 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'
  * @param string      $endpoint Caminho do endpoint, ex: '/usuarios' ou '/eventos/1'
  * @param array|null  $dados    Array associativo com os dados a enviar no corpo (JSON)
- * @param array       $headers  Headers HTTP adicionais (ex: ['X-Usuario-Id: 1'])
+ * @param array       $headers  Headers HTTP adicionais (por exemplo, Authorization)
  *
  * @return array Associativo com chaves:
  *               - 'status'  (int)         : código HTTP da resposta (200, 201, 400…)
@@ -183,8 +183,7 @@ function usuario_logado(): ?array
 }
 
 /**
- * Retorna o ID do usuário logado para ser usado no header X-Usuario-Id,
- * ou null se não houver usuário logado.
+ * Retorna o ID da sessão PHP para uso em decisões de interface; a API não usa esse valor como autenticação.
  */
 function id_usuario_logado(): ?int
 {
@@ -193,19 +192,16 @@ function id_usuario_logado(): ?int
 }
 
 /**
- * Monta o array de headers de autenticação com X-Usuario-Id.
- * A API Javalin usa esse header para identificar o executor da ação.
+ * Monta os headers de autenticação. A API obtém a identidade exclusivamente do token bearer.
  *
- * @return array Ex: ['X-Usuario-Id: 1']
+ * @return array Ex: ['Authorization: Bearer ...']
  */
 function headers_autenticados(): array
 {
-    $id = id_usuario_logado();
     $usuario = usuario_logado();
-    if ($id === null || empty($usuario['token'])) return [];
+    if (empty($usuario['token'])) return [];
     return [
         "Authorization: Bearer {$usuario['token']}",
-        "X-Usuario-Id: {$id}",
     ];
 }
 

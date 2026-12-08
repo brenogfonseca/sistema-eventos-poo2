@@ -4,6 +4,7 @@ import br.ueg.eventos.application.port.in.atividade.AtualizarAtividadePort;
 import br.ueg.eventos.application.port.in.atividade.BuscarAtividadePorIdPort;
 import br.ueg.eventos.application.port.in.atividade.CadastrarAtividadePort;
 import br.ueg.eventos.application.port.in.atividade.ConsultarConflitosLocalAtividadePort;
+import br.ueg.eventos.application.port.in.atividade.ConsultarProgramacaoPort;
 import br.ueg.eventos.application.port.in.atividade.ExcluirAtividadePort;
 import br.ueg.eventos.application.port.in.atividade.ListarAtividadesPorEventoPort;
 import br.ueg.eventos.application.port.in.evento.AlterarEventoPort;
@@ -12,19 +13,23 @@ import br.ueg.eventos.application.port.in.evento.BuscarVinculoOrganizadorPort;
 import br.ueg.eventos.application.port.in.evento.CriarEventoPort;
 import br.ueg.eventos.application.port.in.evento.ExcluirEventoPort;
 import br.ueg.eventos.application.port.in.evento.ListarEventosPort;
+import br.ueg.eventos.application.port.in.evento.GerenciarOrganizadoresEventoPort;
 import br.ueg.eventos.application.port.out.VinculoOrganizadorRepositoryPort;
 import br.ueg.eventos.application.port.out.VinculoColaboradorRepositoryPort;
 import br.ueg.eventos.application.service.evento.AlterarEventoService;
 import br.ueg.eventos.application.service.evento.BuscarEventoPorIdService;
 import br.ueg.eventos.application.service.evento.BuscarVinculoOrganizadorService;
 import br.ueg.eventos.application.service.evento.ExcluirEventoService;
+import br.ueg.eventos.application.service.evento.GerenciarOrganizadoresEventoService;
 import br.ueg.eventos.application.port.in.frequencia.BuscarFrequenciaPorIdPort;
 import br.ueg.eventos.application.port.in.frequencia.GerarCheckinQrPort;
 import br.ueg.eventos.application.port.in.frequencia.RegistrarCheckinQrAtividadePort;
 import br.ueg.eventos.application.port.in.frequencia.ListarFrequenciasPorInscricaoPort;
 import br.ueg.eventos.application.port.in.frequencia.RegistrarCheckinQrPort;
 import br.ueg.eventos.application.port.in.frequencia.RegistrarCheckinPorInscricaoPort;
-import br.ueg.eventos.application.port.in.frequencia.BuscarParticipantesCheckinPort;
+import br.ueg.eventos.application.port.in.frequencia.ConsultarPresencasAtividadePort;
+import br.ueg.eventos.application.port.in.frequencia.GerarQrAtividadePort;
+import br.ueg.eventos.application.port.in.frequencia.GerenciarColaboradoresAtividadePort;
 import br.ueg.eventos.application.port.in.frequencia.RegistrarFrequenciaPort;
 import br.ueg.eventos.application.port.in.frequencia.RegistrarPresencaManualPort;
 import br.ueg.eventos.application.port.in.inscricao.BuscarInscricaoPorIdPort;
@@ -53,6 +58,9 @@ import br.ueg.eventos.application.port.in.questionario.BuscarQuestionarioPort;
 import br.ueg.eventos.application.port.in.questionario.CriarQuestionarioPort;
 import br.ueg.eventos.application.port.in.questionario.RemoverQuestionarioPort;
 import br.ueg.eventos.application.port.in.questionario.ExportarResultadosQuestionarioPort;
+import br.ueg.eventos.application.port.in.questionario.ConsultarResultadosQuestionarioPort;
+import br.ueg.eventos.application.port.in.certificado.VerificarCertificadoPort;
+import br.ueg.eventos.application.port.in.certificado.EnviarCertificadoEmailPort;
 import br.ueg.eventos.application.port.in.resposta.AtualizarRespostaPort;
 import br.ueg.eventos.application.port.in.resposta.BuscarRespostaPort;
 import br.ueg.eventos.application.port.in.resposta.CriarRespostaPort;
@@ -78,6 +86,7 @@ import br.ueg.eventos.application.port.out.InscricaoRepositoryPort;
 import br.ueg.eventos.application.port.out.InscricaoEventoRepositoryPort;
 import br.ueg.eventos.application.port.out.LocalRepositoryPort;
 import br.ueg.eventos.application.port.out.PasswordEncryptor;
+import br.ueg.eventos.application.port.out.ParticipanteCheckinRepositoryPort;
 import br.ueg.eventos.application.port.out.PessoaProgramacaoRepositoryPort;
 import br.ueg.eventos.application.port.out.QuestaoRepositoryPort;
 import br.ueg.eventos.application.port.out.QuestionarioRepositoryPort;
@@ -88,6 +97,7 @@ import br.ueg.eventos.application.service.atividade.AtualizarAtividadeService;
 import br.ueg.eventos.application.service.atividade.BuscarAtividadePorIdService;
 import br.ueg.eventos.application.service.atividade.CadastrarAtividadeService;
 import br.ueg.eventos.application.service.atividade.ConsultarConflitosLocalAtividadeService;
+import br.ueg.eventos.application.service.atividade.ConsultarProgramacaoService;
 import br.ueg.eventos.application.service.atividade.ExcluirAtividadeService;
 import br.ueg.eventos.application.service.atividade.ListarAtividadesPorEventoService;
 import br.ueg.eventos.application.service.evento.CriarEventoService;
@@ -97,7 +107,9 @@ import br.ueg.eventos.application.service.frequencia.GerarCheckinQrService;
 import br.ueg.eventos.application.service.frequencia.RegistrarCheckinQrAtividadeService;
 import br.ueg.eventos.application.service.frequencia.ListarFrequenciasPorInscricaoService;
 import br.ueg.eventos.application.service.frequencia.RegistrarCheckinQrService;
-import br.ueg.eventos.application.service.frequencia.BuscarParticipantesCheckinService;
+import br.ueg.eventos.application.service.frequencia.ConsultarPresencasAtividadeService;
+import br.ueg.eventos.application.service.frequencia.GerarQrAtividadeService;
+import br.ueg.eventos.application.service.frequencia.GerenciarColaboradoresAtividadeService;
 import br.ueg.eventos.application.service.frequencia.RegistrarFrequenciaService;
 import br.ueg.eventos.application.service.frequencia.RegistrarPresencaManualService;
 import br.ueg.eventos.application.service.inscricao.BuscarInscricaoPorIdService;
@@ -126,6 +138,9 @@ import br.ueg.eventos.application.service.questionario.BuscarQuestionarioService
 import br.ueg.eventos.application.service.questionario.CriarQuestionarioService;
 import br.ueg.eventos.application.service.questionario.RemoverQuestionarioService;
 import br.ueg.eventos.application.service.questionario.ExportarResultadosQuestionarioService;
+import br.ueg.eventos.application.service.questionario.ConsultarResultadosQuestionarioService;
+import br.ueg.eventos.application.service.certificado.VerificarCertificadoService;
+import br.ueg.eventos.application.service.certificado.EnviarCertificadoEmailService;
 import br.ueg.eventos.application.service.resposta.AtualizarRespostaService;
 import br.ueg.eventos.application.service.resposta.BuscarRespostaService;
 import br.ueg.eventos.application.service.resposta.CriarRespostaService;
@@ -141,6 +156,7 @@ import br.ueg.eventos.application.service.usuario.CadastrarUsuarioService;
 import br.ueg.eventos.application.service.usuario.DeletarUsuarioService;
 import br.ueg.eventos.application.service.usuario.ListarUsuariosService;
 import br.ueg.eventos.infrastructure.adapter.in.web.AtividadeController;
+import br.ueg.eventos.infrastructure.adapter.in.web.ApiExceptionHandler;
 import br.ueg.eventos.infrastructure.adapter.in.web.AuthController;
 import br.ueg.eventos.infrastructure.adapter.in.web.BearerAuthenticationFilter;
 import br.ueg.eventos.infrastructure.adapter.in.web.CheckinQrController;
@@ -171,6 +187,7 @@ import br.ueg.eventos.infrastructure.adapter.out.persistence.PostgresInscricaoRe
 import br.ueg.eventos.infrastructure.adapter.out.persistence.PostgresInscricaoEventoRepository;
 import br.ueg.eventos.infrastructure.adapter.out.persistence.PostgresLocalRepository;
 import br.ueg.eventos.infrastructure.adapter.out.persistence.PostgresPessoaProgramacaoRepository;
+import br.ueg.eventos.infrastructure.adapter.out.persistence.PostgresParticipanteCheckinRepository;
 import br.ueg.eventos.infrastructure.adapter.out.persistence.PostgresQuestaoRepository;
 import br.ueg.eventos.infrastructure.adapter.out.persistence.PostgresQuestionarioRepository;
 import br.ueg.eventos.infrastructure.adapter.out.persistence.PostgresRelatorioRepository;
@@ -180,6 +197,7 @@ import br.ueg.eventos.infrastructure.adapter.out.persistence.PostgresVinculoOrga
 import br.ueg.eventos.infrastructure.adapter.out.persistence.PostgresVinculoColaboradorRepository;
 import br.ueg.eventos.infrastructure.adapter.out.qrcode.ZxingQrCodeGenerator;
 import br.ueg.eventos.infrastructure.adapter.out.pdf.SimpleCertificatePdfGenerator;
+import br.ueg.eventos.infrastructure.adapter.out.email.SmtpEmailSender;
 import br.ueg.eventos.infrastructure.adapter.out.security.HmacCheckinQrTokenSigner;
 import br.ueg.eventos.infrastructure.adapter.out.security.HmacAuthenticationTokenSigner;
 import br.ueg.eventos.infrastructure.config.ApplicationEnvironment;
@@ -257,13 +275,16 @@ public class Main {
                 new ListarEventosService(eventoRepository);
         AlterarEventoPort alterarEventoPort =
                 new AlterarEventoService(eventoRepository, vinculoOrganizadorRepository,
-                        inscricaoEventoRepository, atividadeRepository);
+                        inscricaoEventoRepository, atividadeRepository, certificadoRepository);
         ExcluirEventoPort excluirEventoPort =
                 new ExcluirEventoService(eventoRepository, vinculoOrganizadorRepository);
         BuscarEventoPorIdPort buscarEventoPorIdPort =
                 new BuscarEventoPorIdService(eventoRepository);
         BuscarVinculoOrganizadorPort buscarVinculoOrganizadorPort =
                 new BuscarVinculoOrganizadorService(vinculoOrganizadorRepository);
+        GerenciarOrganizadoresEventoPort gerenciarOrganizadoresEventoPort =
+                new GerenciarOrganizadoresEventoService(
+                        eventoRepository, usuarioRepository, vinculoOrganizadorRepository);
 
         EventoController eventoController =
                 new EventoController(
@@ -273,7 +294,8 @@ public class Main {
                         excluirEventoPort,
                         buscarEventoPorIdPort,
                         buscarVinculoOrganizadorPort,
-                        usuarioRepository
+                        usuarioRepository,
+                        gerenciarOrganizadoresEventoPort
                 );
 
         // Atividade
@@ -289,7 +311,9 @@ public class Main {
                         atividadeRepository,
                         eventoRepository,
                         usuarioRepository,
-                        vinculoOrganizadorRepository
+                        vinculoOrganizadorRepository,
+                        inscricaoRepository,
+                        frequenciaRepository
                 );
         ExcluirAtividadePort excluirAtividadePort =
                 new ExcluirAtividadeService(atividadeRepository, inscricaoRepository);
@@ -299,6 +323,8 @@ public class Main {
                 new ListarAtividadesPorEventoService(atividadeRepository);
         ConsultarConflitosLocalAtividadePort consultarConflitosLocalAtividadePort =
                 new ConsultarConflitosLocalAtividadeService(atividadeRepository);
+        ConsultarProgramacaoPort consultarProgramacaoPort =
+                new ConsultarProgramacaoService(eventoRepository, atividadeRepository);
         AtividadeController atividadeController = new AtividadeController(
                 cadastrarAtividadePort,
                 atualizarAtividadePort,
@@ -306,7 +332,8 @@ public class Main {
                 buscarAtividadePorIdPort,
                 listarAtividadesPorEventoPort,
                 eventoAuthorization,
-                consultarConflitosLocalAtividadePort
+                consultarConflitosLocalAtividadePort,
+                consultarProgramacaoPort
         );
 
         // Inscrição
@@ -396,9 +423,16 @@ public class Main {
                         certificadoRepository,
                         certificadoPdfGenerator
                 );
+        VerificarCertificadoPort verificarCertificadoPort = new VerificarCertificadoService(
+                certificadoRepository, eventoRepository, usuarioRepository, pessoaProgramacaoRepository);
+        EnviarCertificadoEmailPort enviarCertificadoEmailPort = new EnviarCertificadoEmailService(
+                emitirCertificadoPort, emitirCertificadoProgramacaoPort, inscricaoEventoRepository,
+                usuarioRepository, pessoaProgramacaoRepository, certificadoRepository, new SmtpEmailSender());
         CertificadoController certificadoController = new CertificadoController(
                 emitirCertificadoPort,
                 emitirCertificadoProgramacaoPort,
+                verificarCertificadoPort,
+                enviarCertificadoEmailPort,
                 eventoAuthorization
         );
         CancelarInscricaoEventoPort cancelarInscricaoEventoPort =
@@ -428,6 +462,7 @@ public class Main {
         RegistrarCheckinQrService registrarCheckinService =
                 new RegistrarCheckinQrService(
                         checkinQrTokenSigner,
+                        eventoRepository,
                         inscricaoEventoRepository,
                         inscricaoRepository,
                         atividadeRepository,
@@ -446,21 +481,26 @@ public class Main {
         );
         RegistrarCheckinQrAtividadePort registrarCheckinQrAtividadePort =
                 new RegistrarCheckinQrAtividadeService(checkinQrTokenSigner, atividadeRepository,
-                        usuarioRepository, inscricaoEventoRepository, inscricaoRepository, frequenciaRepository,
+                        eventoRepository, usuarioRepository, inscricaoEventoRepository, inscricaoRepository, frequenciaRepository,
                         registrarFrequenciaPort);
+        GerarQrAtividadePort gerarQrAtividadePort = new GerarQrAtividadeService(
+                atividadeRepository, eventoRepository, checkinQrTokenSigner);
         CheckinQrAtividadeController checkinQrAtividadeController = new CheckinQrAtividadeController(
-                atividadeRepository, eventoRepository, checkinQrTokenSigner, registrarCheckinQrAtividadePort,
-                eventoAuthorization, new ZxingQrCodeGenerator());
-        BuscarParticipantesCheckinPort buscarParticipantesCheckinPort =
-                new BuscarParticipantesCheckinService(
-                        atividadeRepository, inscricaoRepository, inscricaoEventoRepository, usuarioRepository);
-        CheckinParticipanteController checkinParticipanteController = new CheckinParticipanteController(
-                atividadeRepository, usuarioRepository, vinculoOrganizadorRepository,
-                vinculoColaboradorRepository, buscarParticipantesCheckinPort, registrarCheckinPorInscricaoPort,
-                inscricaoRepository, inscricaoEventoRepository, frequenciaRepository, eventoAuthorization);
+                gerarQrAtividadePort, registrarCheckinQrAtividadePort, eventoAuthorization,
+                new ZxingQrCodeGenerator());
+        ParticipanteCheckinRepositoryPort participanteCheckinRepository =
+                new PostgresParticipanteCheckinRepository(connectionFactory);
+        ConsultarPresencasAtividadePort consultarPresencasAtividadePort =
+                new ConsultarPresencasAtividadeService(atividadeRepository, eventoRepository,
+                        usuarioRepository, vinculoOrganizadorRepository, vinculoColaboradorRepository,
+                        participanteCheckinRepository, registrarCheckinPorInscricaoPort);
+        CheckinParticipanteController checkinParticipanteController =
+                new CheckinParticipanteController(consultarPresencasAtividadePort);
+        GerenciarColaboradoresAtividadePort gerenciarColaboradoresAtividadePort =
+                new GerenciarColaboradoresAtividadeService(atividadeRepository, eventoRepository,
+                        usuarioRepository, vinculoOrganizadorRepository, vinculoColaboradorRepository);
         VinculoColaboradorController vinculoColaboradorController = new VinculoColaboradorController(
-                atividadeRepository, eventoRepository, usuarioRepository, vinculoOrganizadorRepository,
-                vinculoColaboradorRepository, eventoAuthorization);
+                gerenciarColaboradoresAtividadePort);
 
         // Usuário
         CadastrarUsuarioPort cadastrarUsuarioPort =
@@ -521,12 +561,15 @@ public class Main {
         BuscarQuestionarioPort buscarQuestionarioPort =
                 new BuscarQuestionarioService(questionarioRepository);
         AtualizarQuestionarioPort atualizarQuestionarioPort =
-                new AtualizarQuestionarioService(questionarioRepository, questaoRepository);
+                new AtualizarQuestionarioService(questionarioRepository, questaoRepository, respostaRepository);
         RemoverQuestionarioPort removerQuestionarioPort =
-                new RemoverQuestionarioService(questionarioRepository);
+                new RemoverQuestionarioService(questionarioRepository, questaoRepository, respostaRepository);
         ExportarResultadosQuestionarioPort exportarResultadosQuestionarioPort =
                 new ExportarResultadosQuestionarioService(
-                        questionarioRepository, questaoRepository, respostaRepository);
+                        questionarioRepository, questaoRepository, respostaRepository, usuarioRepository);
+        ConsultarResultadosQuestionarioPort consultarResultadosQuestionarioPort =
+                new ConsultarResultadosQuestionarioService(questionarioRepository, questaoRepository,
+                        respostaRepository, usuarioRepository);
         QuestionarioController questionarioController =
                 new QuestionarioController(
                         criarQuestionarioPort,
@@ -534,16 +577,17 @@ public class Main {
                         atualizarQuestionarioPort,
                         removerQuestionarioPort,
                         eventoAuthorization,
-                        exportarResultadosQuestionarioPort
+                        exportarResultadosQuestionarioPort,
+                        consultarResultadosQuestionarioPort
                 );
 
         // Questão
         CriarQuestaoPort criarQuestaoPort =
                 new CriarQuestaoService(questaoRepository);
         AtualizarQuestaoPort atualizarQuestaoPort =
-                new AtualizarQuestaoService(questaoRepository);
+                new AtualizarQuestaoService(questaoRepository, respostaRepository);
         RemoverQuestaoPort removerQuestaoPort =
-                new RemoverQuestaoService(questaoRepository);
+                new RemoverQuestaoService(questaoRepository, respostaRepository);
         BuscarQuestaoNoQuestionarioPort buscarQuestaoNoQuestionarioPort =
                 new BuscarQuestaoNoQuestionarioService(questaoRepository);
         QuestaoController questaoController = new QuestaoController(
@@ -565,7 +609,7 @@ public class Main {
                         atividadeRepository
                 );
         AtualizarRespostaPort atualizarRespostaPort =
-                new AtualizarRespostaService(respostaRepository);
+                new AtualizarRespostaService(respostaRepository, questaoRepository, questionarioRepository);
         RemoverRespostaPort removerRespostaPort =
                 new RemoverRespostaService(respostaRepository);
         BuscarRespostaPort buscarRespostaPort =
@@ -574,9 +618,7 @@ public class Main {
                 criarRespostaPort,
                 atualizarRespostaPort,
                 removerRespostaPort,
-                buscarRespostaPort,
-                questaoRepository,
-                questionarioRepository,
+                consultarResultadosQuestionarioPort,
                 eventoAuthorization
         );
 
@@ -607,6 +649,8 @@ public class Main {
         Javalin app = Javalin.create(config -> {
             config.showJavalinBanner = false;
         });
+
+        ApiExceptionHandler.install(app);
 
         new BearerAuthenticationFilter(authenticationTokenPort, usuarioRepository).install(app);
 

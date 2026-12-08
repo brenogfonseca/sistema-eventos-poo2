@@ -9,6 +9,18 @@ public interface CertificadoPdfGeneratorPort {
     byte[] gerarParticipante(String participante, String evento, String resumoFrequencia,
                              int cargaHorariaMinutos, LocalDateTime emitidoEm);
 
+    default byte[] gerarParticipante(String participante, String evento, String resumoFrequencia,
+                                     int cargaHorariaMinutos, LocalDateTime emitidoEm,
+                                     String codigoVerificacao) {
+        return gerarParticipante(participante, evento, resumoFrequencia, cargaHorariaMinutos, emitidoEm);
+    }
+
     byte[] gerarProgramacao(String nome, String evento, String papel,
                             int cargaHorariaMinutos, LocalDateTime emitidoEm);
+
+    default byte[] gerarProgramacao(String nome, String evento, String papel,
+                                    int cargaHorariaMinutos, LocalDateTime emitidoEm,
+                                    String codigoVerificacao) {
+        return gerarProgramacao(nome, evento, papel, cargaHorariaMinutos, emitidoEm);
+    }
 }

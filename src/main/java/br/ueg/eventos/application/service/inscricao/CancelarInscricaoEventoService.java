@@ -6,6 +6,7 @@ import br.ueg.eventos.application.port.out.EventoRepositoryPort;
 import br.ueg.eventos.application.port.out.InscricaoEventoRepositoryPort;
 import br.ueg.eventos.application.port.out.InscricaoRepositoryPort;
 import br.ueg.eventos.domain.exception.RegraNegocioException;
+import br.ueg.eventos.domain.exception.AcessoNegadoException;
 import br.ueg.eventos.domain.model.Atividade;
 import br.ueg.eventos.domain.model.Inscricao;
 import br.ueg.eventos.domain.model.InscricaoEvento;
@@ -32,14 +33,12 @@ public class CancelarInscricaoEventoService implements CancelarInscricaoEventoPo
         InscricaoEvento inscricaoEvento = inscricaoEventoRepository.buscarPorId(idInscricaoEvento)
                 .orElseThrow(() -> new RegraNegocioException("Inscrição no evento não encontrada."));
         if (idUsuario == null || !idUsuario.equals(inscricaoEvento.getIdUsuario())) {
-            throw new RegraNegocioException("Só é permitido cancelar a própria inscrição.");
+            throw new AcessoNegadoException("Só é permitido cancelar a própria inscrição.");
         }
         if (!inscricaoEvento.estaAtiva()) throw new RegraNegocioException("A inscrição no evento já está cancelada.");
         var evento = eventoRepository.buscarPorId(inscricaoEvento.getIdEvento())
                 .orElseThrow(() -> new RegraNegocioException("Evento não encontrado."));
-        LocalDateTime prazo = evento.getPrazoCancelamento() != null
-                ? evento.getPrazoCancelamento() : evento.getPeriodo().getInicio();
-        if (LocalDateTime.now(java.time.ZoneId.of(evento.getFusoHorario())).isAfter(prazo)) {
+        if (!evento.permiteCancelamentoInscricao(LocalDateTime.now(java.time.ZoneId.of(evento.getFusoHorario())))) {
             throw new RegraNegocioException("O prazo para cancelar esta inscrição já terminou.");
         }
 

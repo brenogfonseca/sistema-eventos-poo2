@@ -1,0 +1,163 @@
+{
+  "info": {
+    "name": "Sistema de Eventos POO2 — API e cenários CA-01 a CA-08",
+    "description": "Coleção para percorrer autenticação, eventos, programação, inscrição, frequência, certificados, avaliações e relatórios. Configure baseUrl e credenciais próprias no ambiente Postman.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "token", "value": "" },
+    { "key": "userId", "value": "" },
+    { "key": "eventId", "value": "" },
+    { "key": "activityId", "value": "" },
+    { "key": "registrationId", "value": "" },
+    { "key": "questionnaireId", "value": "" },
+    { "key": "questionId", "value": "" },
+    { "key": "answerId", "value": "" },
+    { "key": "qrToken", "value": "" },
+    { "key": "certificateCode", "value": "UEG-ABCD-EFGH-JKLM" }
+  ],
+  "item": [
+    {
+      "name": "CA-01 — Conta e sessão",
+      "item": [
+        {
+          "name": "Cadastrar participante",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"nome\": \"Participante Demonstração\",\n  \"email\": \"participante.demo@example.org\",\n  \"senha\": \"SenhaForte@123\",\n  \"cpf\": \"52998224725\"\n}" },
+            "url": "{{baseUrl}}/usuarios"
+          }
+        },
+        {
+          "name": "Entrar e guardar token",
+          "event": [{ "listen": "test", "script": { "exec": ["const data = pm.response.json();", "if (data.token) pm.collectionVariables.set('token', data.token);", "if (data.id) pm.collectionVariables.set('userId', data.id);"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"participante.demo@example.org\",\n  \"senha\": \"SenhaForte@123\"\n}" },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Consultar meu perfil",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "X-Usuario-Id", "value": "{{userId}}" }], "url": "{{baseUrl}}/usuarios/{{userId}}" }
+        },
+        {
+          "name": "Atualizar meu perfil",
+          "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "X-Usuario-Id", "value": "{{userId}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"novoNome\": \"Participante Atualizado\",\n  \"novoEmail\": \"participante.demo@example.org\",\n  \"novoCpf\": \"52998224725\"\n}" }, "url": "{{baseUrl}}/usuarios/{{userId}}/dados" }
+        }
+      ]
+    },
+    {
+      "name": "CA-02 a CA-04 — Evento, equipe e programação",
+      "item": [
+        {
+          "name": "Criar evento com regras de certificado e inscrição",
+          "event": [{ "listen": "test", "script": { "exec": ["const data = pm.response.json();", "if (data.id) pm.collectionVariables.set('eventId', data.id);"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "X-Usuario-Id", "value": "{{userId}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"titulo\": \"Evento de Demonstração\",\n  \"descricao\": \"Cenários para avaliação da API\",\n  \"inicio\": \"2027-04-10T08:00:00\",\n  \"fim\": \"2027-04-10T18:00:00\",\n  \"capacidade\": 100,\n  \"certificado\": true,\n  \"frequenciaMinima\": 75,\n  \"criterioFrequenciaCertificado\": \"PERCENTUAL\",\n  \"modoCargaHorariaCertificado\": \"DINAMICA\",\n  \"inscricoesAbertas\": true,\n  \"modalidade\": \"PRESENCIAL\",\n  \"status\": \"PUBLICADO\",\n  \"fusoHorario\": \"America/Sao_Paulo\",\n  \"modoInscricao\": \"ESCOLHA_ATIVIDADES\",\n  \"controlaVagasEvento\": true\n}" }, "url": "{{baseUrl}}/eventos" }
+        },
+        {
+          "name": "Adicionar co-organizador",
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "X-Usuario-Id", "value": "{{userId}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"organizador@example.org\"\n}" }, "url": "{{baseUrl}}/eventos/{{eventId}}/organizadores" }
+        },
+        {
+          "name": "Criar atividade com vagas e frequência",
+          "event": [{ "listen": "test", "script": { "exec": ["const data = pm.response.json();", "if (data.id) pm.collectionVariables.set('activityId', data.id);"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "X-Usuario-Id", "value": "{{userId}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"nome\": \"Oficina de Demonstração\",\n  \"descricao\": \"Atividade de teste\",\n  \"eventoId\": {{eventId}},\n  \"data\": \"2027-04-10\",\n  \"horaInicio\": \"09:00:00\",\n  \"horaFim\": \"11:00:00\",\n  \"tipo\": \"Oficina\",\n  \"categoria\": \"Acadêmica\",\n  \"tipoFrequencia\": \"CHECKIN\",\n  \"metodoIdentificacaoCheckin\": \"QR\",\n  \"controlaVagas\": true,\n  \"capacidadeTotal\": 30,\n  \"vagas\": 30\n}" }, "url": "{{baseUrl}}/atividades" }
+        },
+        {
+          "name": "Consultar programação filtrada",
+          "request": { "method": "GET", "url": "{{baseUrl}}/programacao?eventoId={{eventId}}&data=2027-04-10&trilha=Desenvolvimento&tipo=Oficina&categoria=Acad%C3%AAmica" }
+        }
+      ]
+    },
+    {
+      "name": "CA-05 — Inscrição e presença",
+      "item": [
+        {
+          "name": "Inscrever no evento",
+          "event": [{ "listen": "test", "script": { "exec": ["const data = pm.response.json();", "if (data.id) pm.collectionVariables.set('registrationId', data.id);"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "X-Usuario-Id", "value": "{{userId}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"idEvento\": {{eventId}}\n}" }, "url": "{{baseUrl}}/inscricoes/evento" }
+        },
+        {
+          "name": "Selecionar atividades",
+          "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "X-Usuario-Id", "value": "{{userId}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"idsAtividades\": [{{activityId}}]\n}" }, "url": "{{baseUrl}}/inscricoes/evento/{{registrationId}}/atividades" }
+        },
+        {
+          "name": "Gerar QR temporário de atividade (organizador)",
+          "event": [{ "listen": "test", "script": { "exec": ["const data = pm.response.json();", "if (data.token) pm.collectionVariables.set('qrToken', data.token);"] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "X-Usuario-Id", "value": "{{userId}}" }], "url": "{{baseUrl}}/atividades/{{activityId}}/checkin-qr?webBase=http%3A%2F%2Flocalhost%3A3000" }
+        },
+        {
+          "name": "Confirmar check-in do participante pelo QR",
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "X-Usuario-Id", "value": "{{userId}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"token\": \"{{qrToken}}\",\n  \"acao\": \"CHECKIN\"\n}" }, "url": "{{baseUrl}}/frequencias/checkin-atividade" }
+        },
+        {
+          "name": "Consultar elegibilidade e frequência",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "X-Usuario-Id", "value": "{{userId}}" }], "url": "{{baseUrl}}/inscricoes/evento/{{registrationId}}/frequencia-certificado" }
+        },
+        {
+          "name": "Consultar histórico de frequência",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "X-Usuario-Id", "value": "{{userId}}" }], "url": "{{baseUrl}}/inscricoes/{{registrationId}}/frequencias" }
+        }
+      ]
+    },
+    {
+      "name": "CA-06 — Certificados",
+      "item": [
+        {
+          "name": "Baixar certificado de participante",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "X-Usuario-Id", "value": "{{userId}}" }], "url": "{{baseUrl}}/inscricoes/evento/{{registrationId}}/certificado.pdf" }
+        },
+        {
+          "name": "Enviar certificado por e-mail",
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "X-Usuario-Id", "value": "{{userId}}" }], "url": "{{baseUrl}}/inscricoes/evento/{{registrationId}}/certificado/enviar-email" }
+        },
+        {
+          "name": "Verificar código público",
+          "request": { "method": "GET", "url": "{{baseUrl}}/certificados/verificar/{{certificateCode}}" }
+        }
+      ]
+    },
+    {
+      "name": "CA-07 — Avaliações e relatórios",
+      "item": [
+        {
+          "name": "Consultar resultados consolidados",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "X-Usuario-Id", "value": "{{userId}}" }], "url": "{{baseUrl}}/questionarios/{{questionnaireId}}/resultados" }
+        },
+        {
+          "name": "Relatório JSON de inscrições",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "X-Usuario-Id", "value": "{{userId}}" }], "url": "{{baseUrl}}/relatorios/eventos/{{eventId}}/inscricoes" }
+        },
+        {
+          "name": "Relatório JSON de frequências",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "X-Usuario-Id", "value": "{{userId}}" }], "url": "{{baseUrl}}/relatorios/eventos/{{eventId}}/frequencias" }
+        },
+        {
+          "name": "CSV de inscrições",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "X-Usuario-Id", "value": "{{userId}}" }], "url": "{{baseUrl}}/relatorios/eventos/{{eventId}}/inscricoes.csv" }
+        },
+        {
+          "name": "CSV de frequências",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "X-Usuario-Id", "value": "{{userId}}" }], "url": "{{baseUrl}}/relatorios/eventos/{{eventId}}/frequencias.csv" }
+        }
+      ]
+    },
+    {
+      "name": "CA-08 — Erros, permissões e cancelamento",
+      "item": [
+        {
+          "name": "Tentar consultar evento inexistente (esperado 404 ou 400 legado)",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "X-Usuario-Id", "value": "{{userId}}" }], "url": "{{baseUrl}}/eventos/999999999" }
+        },
+        {
+          "name": "Cancelar inscrição",
+          "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "X-Usuario-Id", "value": "{{userId}}" }], "url": "{{baseUrl}}/inscricoes/evento/{{registrationId}}" }
+        }
+      ]
+    }
+  ]
+}

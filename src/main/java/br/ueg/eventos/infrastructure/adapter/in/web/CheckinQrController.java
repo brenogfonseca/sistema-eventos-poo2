@@ -16,8 +16,6 @@ import java.util.Base64;
 
 public class CheckinQrController {
 
-    private static final String HEADER_USUARIO_ID = "X-Usuario-Id";
-
     private final GerarCheckinQrPort gerarCheckinQrPort;
     private final RegistrarCheckinQrPort registrarCheckinQrPort;
     private final ZxingQrCodeGenerator qrCodeGenerator;
@@ -70,30 +68,18 @@ public class CheckinQrController {
             ));
         } catch (AcessoNegadoException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
-        } catch (RegraNegocioException | NumberFormatException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (IllegalStateException e) {
+        } catch (RegraNegocioException | NumberFormatException e) { ApiExceptionHandler.responder(e, ctx); } catch (IllegalStateException e) {
             ctx.status(HttpStatus.SERVICE_UNAVAILABLE).result(e.getMessage());
         } catch (WriterException | IOException e) {
             ctx.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .result("Não foi possível gerar a imagem do QR Code.");
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .result("Erro interno ao gerar o QR Code.");
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void registrarCheckin(Context ctx) {
         try {
             Integer idResponsavel = extrairUsuarioId(ctx);
-            RegistrarCheckinRequest request;
-            try {
-                request = ctx.bodyAsClass(RegistrarCheckinRequest.class);
-            } catch (Exception e) {
-                ctx.status(HttpStatus.BAD_REQUEST)
-                        .result("Envie um JSON válido com o campo token.");
-                return;
-            }
+            RegistrarCheckinRequest request = ctx.bodyAsClass(RegistrarCheckinRequest.class);
             Frequencia frequencia = registrarCheckinQrPort.executar(
                     request == null ? null : request.token,
                     request == null ? null : request.idAtividade,
@@ -103,31 +89,14 @@ public class CheckinQrController {
             ctx.status(HttpStatus.CREATED).json(frequencia);
         } catch (AcessoNegadoException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
-        } catch (RegraNegocioException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (IllegalStateException e) {
+        } catch (RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); } catch (IllegalStateException e) {
             ctx.status(HttpStatus.SERVICE_UNAVAILABLE).result(e.getMessage());
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .result("Erro interno ao registrar o check-in.");
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private Integer extrairUsuarioId(Context ctx) {
-        String valor = ctx.header(HEADER_USUARIO_ID);
-        if (valor == null || valor.isBlank()) {
-            throw new AcessoNegadoException(
-                    "Informe o usuário autenticado no cabeçalho X-Usuario-Id."
-            );
-        }
-        try {
-            Integer id = Integer.valueOf(valor.trim());
-            if (id <= 0) {
-                throw new NumberFormatException();
-            }
-            return id;
-        } catch (NumberFormatException e) {
-            throw new AcessoNegadoException("O usuário autenticado informado é inválido.");
-        }
+        Integer id = ctx.attribute(BearerAuthenticationFilter.ATTRIBUTE_USER_ID);
+        if (id == null || id <= 0) throw new AcessoNegadoException("Sessão autenticada obrigatória.");
+        return id;
     }
 }

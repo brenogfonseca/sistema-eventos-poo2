@@ -75,11 +75,7 @@ public class QuestaoController {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
         } catch (IllegalArgumentException e) {
             ctx.status(HttpStatus.BAD_REQUEST).result("Tipo de questão inválido. Use: TEXTUAL, ESCOLHA_UNICA ou ESCALA_NUMERICA.");
-        } catch (RegraNegocioException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno: " + e.getMessage());
-        }
+        } catch (RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void atualizarQuestao(Context ctx) {
@@ -107,11 +103,7 @@ public class QuestaoController {
             ctx.status(HttpStatus.BAD_REQUEST).result("ID da questão inválido.");
         } catch (IllegalArgumentException e) {
             ctx.status(HttpStatus.BAD_REQUEST).result("Tipo de questão inválido.");
-        } catch (RegraNegocioException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage());
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno: " + e.getMessage());
-        }
+        } catch (RegraNegocioException e) { ApiExceptionHandler.responder(e, ctx); } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void removerQuestao(Context ctx) {
@@ -124,9 +116,7 @@ public class QuestaoController {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
         } catch (NumberFormatException e) {
             ctx.status(HttpStatus.BAD_REQUEST).result("ID da questão inválido.");
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno: " + e.getMessage());
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 
     private void buscarPorQuestionario(Context ctx) {
@@ -142,8 +132,6 @@ public class QuestaoController {
             ctx.status(HttpStatus.BAD_REQUEST).result("ID do questionário inválido.");
         } catch (RegraNegocioException e) {
             ctx.status(HttpStatus.NOT_FOUND).result(e.getMessage());
-        } catch (Exception e) {
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno: " + e.getMessage());
-        }
+        } catch (Exception e) { ApiExceptionHandler.responder(e, ctx); }
     }
 }

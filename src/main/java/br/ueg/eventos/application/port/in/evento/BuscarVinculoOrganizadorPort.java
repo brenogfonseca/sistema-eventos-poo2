@@ -25,4 +25,6 @@ public interface BuscarVinculoOrganizadorPort {
      * @return lista de vínculos de organizadores
      */
     List<VinculoOrganizador> listarPorEvento(Integer eventoId);
+
+    List<VinculoOrganizador> listarPorEventos(List<Integer> idsEventos);
 }

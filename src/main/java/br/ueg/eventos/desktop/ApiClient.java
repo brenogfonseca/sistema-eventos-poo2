@@ -40,6 +40,10 @@ final class ApiClient {
         return request("PUT", path, body, session);
     }
 
+    JsonNode patch(String path, Object body, Session session) throws IOException, InterruptedException {
+        return request("PATCH", path, body, session);
+    }
+
     JsonNode delete(String path, Session session) throws IOException, InterruptedException {
         return request("DELETE", path, null, session);
     }
@@ -76,8 +80,7 @@ final class ApiClient {
 
     private void adicionarAutenticacao(HttpRequest.Builder builder, Session session) {
         if (session == null) return;
-        builder.header("Authorization", "Bearer " + session.token())
-                .header("X-Usuario-Id", Integer.toString(session.id()));
+        builder.header("Authorization", "Bearer " + session.token());
     }
 
     record Session(int id, String nome, String email, String perfil, String token, String expiraEm) { }

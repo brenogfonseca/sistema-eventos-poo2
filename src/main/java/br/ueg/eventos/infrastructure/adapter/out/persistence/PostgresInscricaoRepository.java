@@ -10,6 +10,10 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.Map;
 
 public class PostgresInscricaoRepository extends PostgresRepositorySupport
         implements InscricaoRepositoryPort {
@@ -93,6 +97,19 @@ public class PostgresInscricaoRepository extends PostgresRepositorySupport
     }
 
     @Override
+    public long contarAtivasPorAtividade(Long idAtividade) {
+        if (idAtividade == null || idAtividade <= 0) return 0;
+        try (Connection connection = connectionFactory.abrirConexao();
+             PreparedStatement statement = connection.prepareStatement(
+                     "SELECT COUNT(*) FROM inscricoes WHERE atividade_id = ? AND cancelada = 0")) {
+            statement.setLong(1, idAtividade);
+            try (ResultSet rs = statement.executeQuery()) { return rs.next() ? rs.getLong(1) : 0; }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Não foi possível contar as inscrições ativas da atividade.", e);
+        }
+    }
+
+    @Override
     public List<Inscricao> listarPorInscricaoEvento(Long idInscricaoEvento) {
         return listarPorCampo("inscricao_evento_id", idInscricaoEvento);
     }
@@ -134,6 +151,174 @@ public class PostgresInscricaoRepository extends PostgresRepositorySupport
             throw new IllegalStateException(
                     "Erro ao excluir inscrição no PostgreSQL.", e
             );
+        }
+    }
+
+    @Override
+    public Optional<List<Inscricao>> substituirSelecaoAtividadesAtomico(
+            Long idInscricaoEvento, Collection<Long> idsAtividades) {
+        if (idInscricaoEvento == null || idInscricaoEvento <= 0 || idsAtividades == null) return Optional.empty();
+        try (Connection connection = connectionFactory.abrirConexao()) {
+            connection.setAutoCommit(false);
+            try {
+                long idEvento;
+                long idUsuario;
+                try (PreparedStatement lock = connection.prepareStatement(
+                        "SELECT evento_id, usuario_id, cancelada FROM inscricoes_evento WHERE id = ? FOR UPDATE")) {
+                    lock.setLong(1, idInscricaoEvento);
+                    try (ResultSet rs = lock.executeQuery()) {
+                        if (!rs.next()) throw new IllegalArgumentException("Inscrição no evento não encontrada.");
+                        idEvento = rs.getLong("evento_id");
+                        idUsuario = rs.getLong("usuario_id");
+                        if (rs.getInt("cancelada") != 0) throw new IllegalArgumentException("A inscrição no evento está cancelada.");
+                    }
+                }
+
+                Set<Long> alvo = new HashSet<>(idsAtividades);
+                if (alvo.contains(null) || alvo.size() != idsAtividades.size())
+                    throw new IllegalArgumentException("A seleção contém atividades duplicadas ou inválidas.");
+                Map<Long, Long> atuais = new java.util.LinkedHashMap<>();
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT id, atividade_id FROM inscricoes WHERE inscricao_evento_id = ? AND cancelada = 0 FOR UPDATE")) {
+                    query.setLong(1, idInscricaoEvento);
+                    try (ResultSet rs = query.executeQuery()) {
+                        while (rs.next()) atuais.put(rs.getLong("atividade_id"), rs.getLong("id"));
+                    }
+                }
+
+                for (var atual : atuais.entrySet()) {
+                    if (alvo.contains(atual.getKey())) continue;
+                    try (PreparedStatement cancelar = connection.prepareStatement(
+                            "UPDATE inscricoes SET cancelada = 1 WHERE id = ? AND cancelada = 0")) {
+                        cancelar.setLong(1, atual.getValue());
+                        cancelar.executeUpdate();
+                    }
+                    try (PreparedStatement liberar = connection.prepareStatement(
+                            "UPDATE atividades SET vagas = LEAST(capacidade_total, vagas + 1) "
+                                    + "WHERE id = ? AND controla_vagas = 1")) {
+                        liberar.setLong(1, atual.getKey());
+                        liberar.executeUpdate();
+                    }
+                }
+
+                for (Long idAtividade : alvo) {
+                    if (atuais.containsKey(idAtividade)) continue;
+                    boolean limitaVagas;
+                    try (PreparedStatement atividade = connection.prepareStatement(
+                            "SELECT evento_id, controla_vagas FROM atividades WHERE id = ? FOR UPDATE")) {
+                        atividade.setLong(1, idAtividade);
+                        try (ResultSet rs = atividade.executeQuery()) {
+                            if (!rs.next()) throw new IllegalArgumentException("Atividade não encontrada: " + idAtividade);
+                            if (rs.getLong("evento_id") != idEvento)
+                                throw new IllegalArgumentException("A atividade não pertence ao evento desta inscrição.");
+                            limitaVagas = rs.getInt("controla_vagas") != 0;
+                        }
+                    }
+                    if (limitaVagas) {
+                        try (PreparedStatement reservar = connection.prepareStatement(
+                                "UPDATE atividades SET vagas = vagas - 1 WHERE id = ? AND controla_vagas = 1 AND vagas > 0")) {
+                            reservar.setLong(1, idAtividade);
+                            if (reservar.executeUpdate() != 1)
+                                throw new IllegalArgumentException("Não há vagas disponíveis para a atividade " + idAtividade + ".");
+                        }
+                    }
+                    try (PreparedStatement inserir = connection.prepareStatement(
+                            "INSERT INTO inscricoes (atividade_id, usuario_id, cancelada, inscricao_evento_id) VALUES (?, ?, 0, ?)")) {
+                        inserir.setLong(1, idAtividade); inserir.setLong(2, idUsuario); inserir.setLong(3, idInscricaoEvento);
+                        inserir.executeUpdate();
+                    }
+                }
+                List<Inscricao> selecionadas = new ArrayList<>();
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT * FROM inscricoes WHERE inscricao_evento_id = ? AND cancelada = 0 ORDER BY atividade_id")) {
+                    query.setLong(1, idInscricaoEvento);
+                    try (ResultSet rs = query.executeQuery()) {
+                        while (rs.next()) selecionadas.add(mapearInscricao(rs));
+                    }
+                }
+                connection.commit();
+                return Optional.of(List.copyOf(selecionadas));
+            } catch (SQLException | RuntimeException e) {
+                try { connection.rollback(); } catch (SQLException rollback) { e.addSuppressed(rollback); }
+                throw e;
+            } finally {
+                connection.setAutoCommit(true);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Não foi possível atualizar a seleção de atividades.", e);
+        }
+    }
+
+    @Override
+    public Optional<Inscricao> inscreverAtividadeAtomico(Long idInscricaoEvento,
+            Long idUsuario, Long idAtividade) {
+        if (idInscricaoEvento == null || idUsuario == null || idAtividade == null) return Optional.empty();
+        try (Connection connection = connectionFactory.abrirConexao()) {
+            connection.setAutoCommit(false);
+            try {
+                long idEvento;
+                try (PreparedStatement lock = connection.prepareStatement(
+                        "SELECT evento_id, usuario_id, cancelada FROM inscricoes_evento WHERE id = ? FOR UPDATE")) {
+                    lock.setLong(1, idInscricaoEvento);
+                    try (ResultSet rs = lock.executeQuery()) {
+                        if (!rs.next()) throw new IllegalArgumentException("Inscrição no evento não encontrada.");
+                        if (rs.getInt("cancelada") != 0 || rs.getLong("usuario_id") != idUsuario)
+                            throw new IllegalArgumentException("A inscrição no evento não está ativa para este usuário.");
+                        idEvento = rs.getLong("evento_id");
+                    }
+                }
+                try (PreparedStatement existente = connection.prepareStatement(
+                        "SELECT * FROM inscricoes WHERE inscricao_evento_id = ? AND atividade_id = ? AND cancelada = 0 ORDER BY id LIMIT 1 FOR UPDATE")) {
+                    existente.setLong(1, idInscricaoEvento); existente.setLong(2, idAtividade);
+                    try (ResultSet rs = existente.executeQuery()) {
+                        if (rs.next()) {
+                            Inscricao inscricao = mapearInscricao(rs);
+                            connection.commit();
+                            return Optional.of(inscricao);
+                        }
+                    }
+                }
+                boolean controlaVagas;
+                try (PreparedStatement atividade = connection.prepareStatement(
+                        "SELECT evento_id, controla_vagas FROM atividades WHERE id = ? FOR UPDATE")) {
+                    atividade.setLong(1, idAtividade);
+                    try (ResultSet rs = atividade.executeQuery()) {
+                        if (!rs.next()) throw new IllegalArgumentException("Atividade não encontrada.");
+                        if (rs.getLong("evento_id") != idEvento)
+                            throw new IllegalArgumentException("A atividade não pertence ao evento da inscrição.");
+                        controlaVagas = rs.getInt("controla_vagas") != 0;
+                    }
+                }
+                if (controlaVagas) {
+                    try (PreparedStatement reservar = connection.prepareStatement(
+                            "UPDATE atividades SET vagas = vagas - 1 WHERE id = ? AND controla_vagas = 1 AND vagas > 0")) {
+                        reservar.setLong(1, idAtividade);
+                        if (reservar.executeUpdate() != 1)
+                            throw new IllegalArgumentException("Não há vagas disponíveis para esta atividade.");
+                    }
+                }
+                long idInscricao;
+                try (PreparedStatement inserir = connection.prepareStatement(
+                        "INSERT INTO inscricoes (atividade_id, usuario_id, cancelada, inscricao_evento_id) "
+                                + "VALUES (?, ?, 0, ?) RETURNING id")) {
+                    inserir.setLong(1, idAtividade); inserir.setLong(2, idUsuario); inserir.setLong(3, idInscricaoEvento);
+                    try (ResultSet rs = inserir.executeQuery()) {
+                        if (!rs.next()) throw new SQLException("A inscrição da atividade não foi criada.");
+                        idInscricao = rs.getLong(1);
+                    }
+                }
+                Inscricao criada = buscarPorId(connection, idInscricao)
+                        .orElseThrow(() -> new SQLException("A inscrição da atividade não foi encontrada."));
+                connection.commit();
+                return Optional.of(criada);
+            } catch (SQLException | RuntimeException e) {
+                try { connection.rollback(); } catch (SQLException rollback) { e.addSuppressed(rollback); }
+                throw e;
+            } finally {
+                connection.setAutoCommit(true);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Não foi possível vincular o participante à atividade.", e);
         }
     }
 

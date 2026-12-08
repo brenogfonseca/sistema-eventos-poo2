@@ -9,11 +9,11 @@ import br.ueg.eventos.application.port.out.PessoaProgramacaoRepositoryPort;
 import br.ueg.eventos.domain.exception.RegraNegocioException;
 import br.ueg.eventos.domain.model.Atividade;
 import br.ueg.eventos.domain.model.Evento;
+import br.ueg.eventos.domain.model.CodigoVerificacao;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Set;
@@ -69,6 +69,7 @@ public final class EmitirCertificadoProgramacaoService implements EmitirCertific
             throw new RegraNegocioException("O certificado será liberado depois do encerramento do evento.");
         }
 
+        var certificadoAnterior = certificados.buscarPorPessoaProgramacao(idEvento, idPessoa, papelNormalizado);
         Set<Long> idsAtividades = new LinkedHashSet<>();
         String nomePessoa = null;
         for (PessoaProgramacaoRepositoryPort.VinculoPessoa vinculo : pessoas.listarPorEvento(idEvento)) {
@@ -77,31 +78,35 @@ public final class EmitirCertificadoProgramacaoService implements EmitirCertific
                 nomePessoa = vinculo.pessoa().getNome();
             }
         }
-        if (idsAtividades.isEmpty()) {
+        if (idsAtividades.isEmpty() && certificadoAnterior.isEmpty()) {
             throw new RegraNegocioException("A pessoa não está vinculada como "
                     + papelNormalizado.toLowerCase(Locale.ROOT) + " a uma atividade deste evento.");
         }
 
-        long cargaHoraria = 0;
-        for (Long idAtividade : idsAtividades) {
-            Atividade atividade = atividades.buscarPorId(idAtividade)
-                    .orElseThrow(() -> new RegraNegocioException("Atividade da programação não encontrada."));
-            LocalDateTime inicio = LocalDateTime.of(atividade.getData(), atividade.getHoraInicio());
-            LocalDateTime fim = LocalDateTime.of(atividade.getData(), atividade.getHoraFim());
-            if (fim.isBefore(inicio)) fim = fim.plusDays(1);
-            cargaHoraria += Math.max(0, ChronoUnit.MINUTES.between(inicio, fim));
+        int cargaCalculada;
+        if (certificadoAnterior.isPresent()) {
+            cargaCalculada = certificadoAnterior.get().cargaHorariaMinutos();
+        } else {
+            long cargaHoraria = 0;
+            for (Long idAtividade : idsAtividades) {
+                Atividade atividade = atividades.buscarPorId(idAtividade)
+                        .orElseThrow(() -> new RegraNegocioException("Atividade da programação não encontrada."));
+                cargaHoraria += atividade.getPeriodo().duracaoEmMinutos();
+            }
+            if (cargaHoraria <= 0 || cargaHoraria > Integer.MAX_VALUE) {
+                throw new RegraNegocioException("A carga horária da programação não pode ser emitida.");
+            }
+            cargaCalculada = (int) cargaHoraria;
         }
-        if (cargaHoraria <= 0 || cargaHoraria > Integer.MAX_VALUE) {
-            throw new RegraNegocioException("A carga horária da programação não pode ser emitida.");
-        }
-
-        LocalDateTime emitidoEm = LocalDateTime.ofInstant(clock.instant(), zona);
         String nomeArquivo = "certificado-evento-" + idEvento + "-pessoa-" + idPessoa
                 + "-" + papelNormalizado.toLowerCase(Locale.ROOT) + ".pdf";
+        var historico = certificados.registrarPessoaHistorico(idEvento, idPessoa, papelNormalizado,
+                cargaCalculada, nomeArquivo, CodigoVerificacao.gerar().valor());
+        LocalDateTime emitidoEm = historico.emitidoEm() == null
+                ? LocalDateTime.ofInstant(clock.instant(), zona)
+                : LocalDateTime.ofInstant(historico.emitidoEm(), zona);
         byte[] pdf = gerador.gerarProgramacao(nomePessoa, evento.getTitulo(), papelNormalizado,
-                (int) cargaHoraria, emitidoEm);
-        certificados.registrarPessoaProgramacao(idEvento, idPessoa, papelNormalizado,
-                (int) cargaHoraria, nomeArquivo);
-        return new Documento(nomeArquivo, pdf);
+                historico.cargaHorariaMinutos(), emitidoEm, historico.codigoVerificacao());
+        return new Documento(nomeArquivo, pdf, historico.codigoVerificacao());
     }
 }

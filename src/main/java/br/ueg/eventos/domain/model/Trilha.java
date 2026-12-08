@@ -1,17 +1,19 @@
 package br.ueg.eventos.domain.model;
 
+import br.ueg.eventos.domain.exception.RegraNegocioException;
+
 public class Trilha {
 
     private Long id;
     private String nome;
 
     public Trilha(String nome) {
-        this.nome = nome;
+        renomear(nome);
     }
 
     public Trilha(Long id, String nome) {
         this.id = id;
-        this.nome = nome;
+        renomear(nome);
     }
 
     public Long getId() {
@@ -22,7 +24,9 @@ public class Trilha {
         return nome;
     }
 
-    public void setNome(String nome) {
-        this.nome = nome;
+    public void renomear(String nome) {
+        if (nome == null || nome.isBlank()) throw new RegraNegocioException("O nome da trilha é obrigatório.");
+        if (nome.trim().length() > 160) throw new RegraNegocioException("O nome da trilha deve ter no máximo 160 caracteres.");
+        this.nome = nome.trim();
     }
 }

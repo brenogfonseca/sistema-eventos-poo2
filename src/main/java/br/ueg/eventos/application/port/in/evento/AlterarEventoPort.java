@@ -30,6 +30,8 @@ public interface AlterarEventoPort {
         public final int frequenciaMinimaMinutos;
         public final String modoCargaHorariaCertificado;
         public final int cargaHorariaFixaMinutos;
+        public final String modoInscricao;
+        public final boolean controlaVagasEvento;
 
         public ComandoAlterarEvento(Long idEvento, String titulo, String descricao,
                                     LocalDateTime inicio, LocalDateTime fim, int capacidade,
@@ -70,6 +72,19 @@ public interface AlterarEventoPort {
                                     LocalDateTime prazoCancelamento, String criterioFrequenciaCertificado,
                                     int frequenciaMinimaMinutos, String modoCargaHorariaCertificado,
                                     int cargaHorariaFixaMinutos) {
+            this(idEvento, titulo, descricao, inicio, fim, capacidade, usuarioExecutor, certificado,
+                    frequenciaMinima, inscricoesAbertas, modalidade, status, fusoHorario, prazoCancelamento,
+                    criterioFrequenciaCertificado, frequenciaMinimaMinutos, modoCargaHorariaCertificado,
+                    cargaHorariaFixaMinutos, "ESCOLHA_ATIVIDADES", true);
+        }
+
+        public ComandoAlterarEvento(Long idEvento, String titulo, String descricao,
+                                    LocalDateTime inicio, LocalDateTime fim, int capacidade,
+                                    Usuario usuarioExecutor, boolean certificado, int frequenciaMinima,
+                                    boolean inscricoesAbertas, String modalidade, String status, String fusoHorario,
+                                    LocalDateTime prazoCancelamento, String criterioFrequenciaCertificado,
+                                    int frequenciaMinimaMinutos, String modoCargaHorariaCertificado,
+                                    int cargaHorariaFixaMinutos, String modoInscricao, boolean controlaVagasEvento) {
             this.idEvento = idEvento;
             this.titulo = titulo;
             this.descricao = descricao;
@@ -88,6 +103,8 @@ public interface AlterarEventoPort {
             this.frequenciaMinimaMinutos = frequenciaMinimaMinutos;
             this.modoCargaHorariaCertificado = modoCargaHorariaCertificado;
             this.cargaHorariaFixaMinutos = cargaHorariaFixaMinutos;
+            this.modoInscricao = modoInscricao;
+            this.controlaVagasEvento = controlaVagasEvento;
         }
     }
 

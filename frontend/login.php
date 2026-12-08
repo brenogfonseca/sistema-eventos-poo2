@@ -11,9 +11,18 @@
 require_once __DIR__ . '/api_service.php';
 iniciar_sessao();
 
+$destinoQr = static function (): string {
+    $destino = (string) ($_POST['redirect'] ?? $_GET['redirect'] ?? '');
+    // Só permite voltar à página local de check-in; impede redirecionamento externo.
+    if (preg_match('/^checkin_participante\.php\?token=[A-Za-z0-9._~-]+$/', $destino)) {
+        return $destino;
+    }
+    return 'eventos.php';
+};
+
 // Se o usuário já está logado, redireciona para a listagem de eventos
 if (usuario_logado() !== null) {
-    header('Location: eventos.php');
+    header('Location: ' . $destinoQr());
     exit;
 }
 
@@ -52,7 +61,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'expiraEm' => $usuario['expiraEm'],
                 ];
                 session_write_close();
-                header('Location: eventos.php');
+                header('Location: ' . $destinoQr());
                 exit;
             } else {
                 $erro = 'Resposta inesperada da API.';
@@ -94,6 +103,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             mesmo arquivo (action=""), onde o PHP faz o processamento acima.
         -->
         <form method="POST" action="login.php" id="form-login">
+            <input type="hidden" name="redirect" value="<?= htmlspecialchars($destinoQr(), ENT_QUOTES, 'UTF-8') === 'eventos.php' ? '' : htmlspecialchars($destinoQr(), ENT_QUOTES, 'UTF-8') ?>">
 
             <div class="form-grupo">
                 <label for="email">E-mail</label>

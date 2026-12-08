@@ -79,7 +79,7 @@ public final class EventoAuthorization {
         if (evento.isDeletado()) {
             throw new RegraNegocioException("Evento não encontrado.");
         }
-        if (!evento.isPublicado()) {
+        if (!evento.podeConsultarPublicamente()) {
             exigirGerenciadorDoEvento(ctx, idEvento);
         }
     }
@@ -102,6 +102,9 @@ public final class EventoAuthorization {
     public void exigirLeituraDoQuestionario(Context ctx, Long idQuestionario) {
         var questionario = questionarios.buscarPorId(idQuestionario)
                 .orElseThrow(() -> new RegraNegocioException("Questionário não encontrado."));
+        var atividade = atividades.buscarPorId(questionario.getIdAtividade().longValue())
+                .orElseThrow(() -> new RegraNegocioException("Atividade da avaliação não encontrada."));
+        if (eventos != null) exigirLeituraDaProgramacao(ctx, atividade.getEventoId());
         if (!questionario.isPublicado()) {
             exigirGerenciadorDaAtividade(ctx, questionario.getIdAtividade().longValue());
         }

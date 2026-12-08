@@ -29,7 +29,7 @@ public class AlterarLocalService implements AlterarLocalPort {
         }
 
         // Atualiza a entidade de domínio
-        local.setNome(comando.nome);
+        local.renomear(comando.nome);
 
         // Salva e retorna o local atualizado
         return localRepository.salvar(local);
