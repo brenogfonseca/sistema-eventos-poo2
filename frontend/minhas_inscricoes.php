@@ -39,7 +39,7 @@ if (isset($_GET['certificado'])) {
 ob_start();
 ?>
 <div class="secao-cabecalho">
-    <div><h1 class="secao-titulo">Minhas inscrições</h1><p class="secao-subtitulo">Sua inscrição nos eventos, atividades escolhidas e QR Code de acesso.</p></div>
+    <div><h1 class="secao-titulo">Minhas inscrições</h1><p class="secao-subtitulo">Acompanhe seus eventos e atividades escolhidas. O QR de presença é exibido pelo organizador em cada atividade.</p></div>
     <a href="eventos.php" class="btn btn-secundario">← Ver eventos</a>
 </div>
 
@@ -56,7 +56,6 @@ ob_start();
     $eventoResp = chamar_api('GET', "/eventos/{$idEvento}");
     $evento = $eventoResp['erro'] ? [] : ($eventoResp['corpo'] ?? []);
     $atividadesResp = $ativo ? chamar_api('GET', "/inscricoes/evento/{$idInscricaoEvento}/atividades", null, headers_autenticados()) : ['erro' => false, 'corpo' => []];
-    $qrResp = $ativo ? chamar_api('GET', "/inscricoes/evento/{$idInscricaoEvento}/checkin-qr", null, headers_autenticados()) : ['erro' => true, 'msg_erro' => 'Inscrição cancelada.'];
     $frequenciaResp = $ativo ? chamar_api('GET', "/inscricoes/evento/{$idInscricaoEvento}/frequencia-certificado", null, headers_autenticados()) : ['erro' => true];
     $frequencia = $frequenciaResp['erro'] ? null : ($frequenciaResp['corpo'] ?? null);
     $eventoEncerrado = false;
@@ -129,15 +128,6 @@ ob_start();
         <?php endif; ?>
     <?php endif; ?>
 
-    <?php if ($ativo && !$qrResp['erro'] && !empty($qrResp['corpo']['imagemBase64'])): ?>
-        <div class="mt-md">
-            <h3>Seu QR Code único para este evento</h3>
-            <img src="data:image/png;base64,<?= htmlspecialchars($qrResp['corpo']['imagemBase64'], ENT_QUOTES, 'UTF-8') ?>" alt="QR Code da inscrição no evento" width="180" height="180">
-            <p class="text-muted">Mostre este mesmo QR ao organizador em cada atividade escolhida. Válido até <?= htmlspecialchars(date('d/m/Y H:i', strtotime($qrResp['corpo']['expiraEm'] ?? ''))) ?>.</p>
-        </div>
-    <?php elseif ($ativo && $qrResp['erro']): ?>
-        <p class="text-muted">QR Code indisponível: <?= htmlspecialchars($qrResp['msg_erro'] ?? 'erro ao gerar o código') ?></p>
-    <?php endif; ?>
 </section>
 <?php endforeach; ?>
 

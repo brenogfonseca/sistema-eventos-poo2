@@ -36,10 +36,22 @@ public class HmacCheckinQrTokenSigner implements CheckinQrTokenSignerPort {
         }
 
         // Determinístico: ao reabrir a página, o participante vê o mesmo QR para este evento.
-        String payload = "v1|" + idInscricaoEvento + "|" + expiraEm.getEpochSecond() + "|EVENTO";
+        return emitirAssinado("v1", idInscricaoEvento, expiraEm, "EVENTO");
+    }
+
+    @Override
+    public String emitirAtividade(Long idAtividade, Instant expiraEm) {
+        if (idAtividade == null || idAtividade <= 0 || expiraEm == null) {
+            throw new IllegalArgumentException("Atividade e expiração são obrigatórias para emitir o QR Code.");
+        }
+        return emitirAssinado("v2", idAtividade, expiraEm, "ATIVIDADE");
+    }
+
+    private String emitirAssinado(String versao, Long id, Instant expiraEm, String escopo) {
+        String payload = versao + "|" + id + "|" + expiraEm.getEpochSecond() + "|" + escopo;
         String payloadCodificado = ENCODER.encodeToString(payload.getBytes(StandardCharsets.UTF_8));
         String assinatura = ENCODER.encodeToString(calcularHmac(payloadCodificado));
-        return "v1." + payloadCodificado + "." + assinatura;
+        return versao + "." + payloadCodificado + "." + assinatura;
     }
 
     @Override
@@ -50,7 +62,7 @@ public class HmacCheckinQrTokenSigner implements CheckinQrTokenSignerPort {
             }
 
             String[] partes = token.split("\\.", -1);
-            if (partes.length != 3 || !"v1".equals(partes[0])) {
+            if (partes.length != 3 || !java.util.Set.of("v1", "v2").contains(partes[0])) {
                 throw new IllegalArgumentException();
             }
 
@@ -62,7 +74,8 @@ public class HmacCheckinQrTokenSigner implements CheckinQrTokenSignerPort {
 
             String payload = new String(DECODER.decode(partes[1]), StandardCharsets.UTF_8);
             String[] campos = payload.split("\\|", -1);
-            if (campos.length != 4 || !"v1".equals(campos[0]) || campos[3].isBlank()) {
+            if (campos.length != 4 || !partes[0].equals(campos[0])
+                    || !java.util.Set.of("EVENTO", "ATIVIDADE").contains(campos[3])) {
                 throw new IllegalArgumentException();
             }
 
@@ -71,7 +84,7 @@ public class HmacCheckinQrTokenSigner implements CheckinQrTokenSignerPort {
             if (idInscricaoEvento <= 0 || !expiraEm.isAfter(Instant.now())) {
                 throw new RegraNegocioException("O QR Code é inválido ou expirou. Gere um novo código.");
             }
-            return new DadosToken(idInscricaoEvento, expiraEm);
+            return new DadosToken(idInscricaoEvento, expiraEm, campos[3]);
         } catch (RegraNegocioException e) {
             throw e;
         } catch (IllegalStateException e) {

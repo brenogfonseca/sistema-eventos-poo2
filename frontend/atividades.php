@@ -137,9 +137,6 @@ if ($idUsuario !== null) {
 }
 $membroAtivo = $inscricaoEvento && empty($inscricaoEvento['cancelada']);
 $inscricoesAbertas = !empty($evento['inscricoesAbertas']);
-$qrEvento = $membroAtivo
-    ? chamar_api('GET', "/inscricoes/evento/{$inscricaoEvento['id']}/checkin-qr", null, headers_autenticados())
-    : ['erro' => true, 'msg_erro' => ''];
 
 ob_start();
 ?>
@@ -173,13 +170,7 @@ ob_start();
 <?php else: ?>
     <div class="card mb-md">
         <div class="alerta alerta-sucesso">Você está inscrito no evento. Marque as atividades que deseja incluir na sua agenda.</div>
-        <?php if (!$qrEvento['erro'] && !empty($qrEvento['corpo']['imagemBase64'])): ?>
-            <h3>Seu QR Code único para este evento</h3>
-            <img src="data:image/png;base64,<?= htmlspecialchars($qrEvento['corpo']['imagemBase64'], ENT_QUOTES, 'UTF-8') ?>" alt="QR Code da inscrição no evento" width="160" height="160">
-            <p class="text-muted">Mostre o mesmo QR ao organizador em cada atividade escolhida. Ele vale até o fim do evento e também fica em <a href="minhas_inscricoes.php">Minhas inscrições</a>.</p>
-        <?php elseif ($qrEvento['erro']): ?>
-            <p class="text-muted">QR Code indisponível: <?= htmlspecialchars($qrEvento['msg_erro'] ?? '') ?></p>
-        <?php endif; ?>
+        <p class="text-muted">No dia da atividade, leia com a câmera do celular o QR temporário exibido pelo organizador e confirme sua presença no formulário.</p>
     </div>
 <?php endif; ?>
 
@@ -309,7 +300,7 @@ ob_start();
             <td><?php foreach (($pessoasPorAtividade[(int)($atividade['id'] ?? 0)] ?? []) as $vinculo): $pessoa = $vinculo['pessoa'] ?? []; $papelVinculo = $vinculo['papel'] ?? ''; ?><div><?= htmlspecialchars($pessoa['nome'] ?? '') ?> <small>(<?= htmlspecialchars($papelVinculo) ?>)</small><?php if ($podeGerenciar && $eventoEncerrado && !empty($evento['certificado']) && in_array($papelVinculo, ['PALESTRANTE', 'APRESENTADOR'], true) && !empty($pessoa['id'])): ?> — <a href="atividades.php?evento_id=<?= $idEvento ?>&certificado_pessoa=<?= (int)$pessoa['id'] ?>&papel=<?= rawurlencode($papelVinculo) ?>">Baixar certificado</a><?php endif; ?></div><?php endforeach; ?></td>
             <td><a href="avaliacoes.php?atividade_id=<?= (int)($atividade['id'] ?? 0) ?>">Abrir</a></td>
             <td><?= !empty($atividade['controlaVagas']) ? (int)($atividade['vagas'] ?? 0) : 'Ilimitadas' ?></td>
-            <?php if ($podeGerenciar): ?><td><a href="editar_atividade.php?id=<?= (int)($atividade['id'] ?? 0) ?>">Editar</a> · <a href="colaboradores.php?atividade_id=<?= (int)($atividade['id'] ?? 0) ?>">Colaboradores</a> · <a href="presencas.php?atividade_id=<?= (int)($atividade['id'] ?? 0) ?>">Presenças</a><form method="POST" class="inline-form" onsubmit="return confirm('Excluir esta atividade? Só será possível se ainda não houver inscrições.');"><input type="hidden" name="acao" value="excluir_atividade"><input type="hidden" name="id_atividade" value="<?= (int)($atividade['id'] ?? 0) ?>"><button class="btn btn-perigo" type="submit">Excluir</button></form></td><?php endif; ?>
+            <?php if ($podeGerenciar): ?><td><a href="editar_atividade.php?id=<?= (int)($atividade['id'] ?? 0) ?>">Editar</a> · <a href="qr_atividade.php?id=<?= (int)($atividade['id'] ?? 0) ?>">Exibir QR</a> · <a href="colaboradores.php?atividade_id=<?= (int)($atividade['id'] ?? 0) ?>">Colaboradores</a> · <a href="presencas.php?atividade_id=<?= (int)($atividade['id'] ?? 0) ?>">Presenças</a><form method="POST" class="inline-form" onsubmit="return confirm('Excluir esta atividade? Só será possível se ainda não houver inscrições.');"><input type="hidden" name="acao" value="excluir_atividade"><input type="hidden" name="id_atividade" value="<?= (int)($atividade['id'] ?? 0) ?>"><button class="btn btn-perigo" type="submit">Excluir</button></form></td><?php endif; ?>
         </tr><?php endforeach; ?></tbody>
     </table></div></div>
     <?php endif; ?>

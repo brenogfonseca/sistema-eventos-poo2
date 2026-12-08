@@ -20,6 +20,7 @@ import br.ueg.eventos.application.service.evento.BuscarVinculoOrganizadorService
 import br.ueg.eventos.application.service.evento.ExcluirEventoService;
 import br.ueg.eventos.application.port.in.frequencia.BuscarFrequenciaPorIdPort;
 import br.ueg.eventos.application.port.in.frequencia.GerarCheckinQrPort;
+import br.ueg.eventos.application.port.in.frequencia.RegistrarCheckinQrAtividadePort;
 import br.ueg.eventos.application.port.in.frequencia.ListarFrequenciasPorInscricaoPort;
 import br.ueg.eventos.application.port.in.frequencia.RegistrarCheckinQrPort;
 import br.ueg.eventos.application.port.in.frequencia.RegistrarCheckinPorInscricaoPort;
@@ -93,6 +94,7 @@ import br.ueg.eventos.application.service.evento.CriarEventoService;
 import br.ueg.eventos.application.service.evento.ListarEventosService;
 import br.ueg.eventos.application.service.frequencia.BuscarFrequenciaPorIdService;
 import br.ueg.eventos.application.service.frequencia.GerarCheckinQrService;
+import br.ueg.eventos.application.service.frequencia.RegistrarCheckinQrAtividadeService;
 import br.ueg.eventos.application.service.frequencia.ListarFrequenciasPorInscricaoService;
 import br.ueg.eventos.application.service.frequencia.RegistrarCheckinQrService;
 import br.ueg.eventos.application.service.frequencia.BuscarParticipantesCheckinService;
@@ -142,6 +144,7 @@ import br.ueg.eventos.infrastructure.adapter.in.web.AtividadeController;
 import br.ueg.eventos.infrastructure.adapter.in.web.AuthController;
 import br.ueg.eventos.infrastructure.adapter.in.web.BearerAuthenticationFilter;
 import br.ueg.eventos.infrastructure.adapter.in.web.CheckinQrController;
+import br.ueg.eventos.infrastructure.adapter.in.web.CheckinQrAtividadeController;
 import br.ueg.eventos.infrastructure.adapter.in.web.CheckinParticipanteController;
 import br.ueg.eventos.infrastructure.adapter.in.web.CertificadoController;
 import br.ueg.eventos.infrastructure.adapter.in.web.EventoController;
@@ -441,6 +444,13 @@ public class Main {
                 registrarCheckinQrPort,
                 new ZxingQrCodeGenerator()
         );
+        RegistrarCheckinQrAtividadePort registrarCheckinQrAtividadePort =
+                new RegistrarCheckinQrAtividadeService(checkinQrTokenSigner, atividadeRepository,
+                        usuarioRepository, inscricaoEventoRepository, inscricaoRepository, frequenciaRepository,
+                        registrarFrequenciaPort);
+        CheckinQrAtividadeController checkinQrAtividadeController = new CheckinQrAtividadeController(
+                atividadeRepository, eventoRepository, checkinQrTokenSigner, registrarCheckinQrAtividadePort,
+                eventoAuthorization, new ZxingQrCodeGenerator());
         BuscarParticipantesCheckinPort buscarParticipantesCheckinPort =
                 new BuscarParticipantesCheckinService(
                         atividadeRepository, inscricaoRepository, inscricaoEventoRepository, usuarioRepository);
@@ -607,6 +617,7 @@ public class Main {
         inscricaoEventoController.registerRoutes(app);
         frequenciaController.registerRoutes(app);
         checkinQrController.registerRoutes(app);
+        checkinQrAtividadeController.registerRoutes(app);
         checkinParticipanteController.registerRoutes(app);
         vinculoColaboradorController.registerRoutes(app);
         certificadoController.registerRoutes(app);

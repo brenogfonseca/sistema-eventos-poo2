@@ -67,7 +67,8 @@ public final class BearerAuthenticationFilter {
     }
 
     private boolean publicRoute(String method, String path) {
-        if ("POST".equals(method) && ("/auth/login".equals(path) || "/usuarios".equals(path))) return true;
+        if ("POST".equals(method) && ("/auth/login".equals(path) || "/usuarios".equals(path)
+                || "/frequencias/checkin-atividade".equals(path))) return true;
         if (!"GET".equals(method)) return false;
         return "/eventos".equals(path)
                 || path.matches("/eventos/[0-9]+")

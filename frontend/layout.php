@@ -47,16 +47,11 @@ $titulo      = $titulo ?? 'Sistema de Eventos';
         </li>
 
         <?php if ($usuario): ?>
+            <li><a href="painel.php" class="<?= $paginaAtiva === 'painel' ? 'ativo' : '' ?>">Painel</a></li>
             <li>
                 <a href="minhas_inscricoes.php"
                    class="<?= $paginaAtiva === 'inscricoes' ? 'ativo' : '' ?>">
                     Minhas Inscrições
-                </a>
-            </li>
-            <li>
-                <a href="checkin_qr.php"
-                   class="<?= $paginaAtiva === 'checkin_qr' ? 'ativo' : '' ?>">
-                    Leitor QR
                 </a>
             </li>
             <li>
@@ -94,6 +89,7 @@ $titulo      = $titulo ?? 'Sistema de Eventos';
                 Sair
             </a>
         <?php else: ?>
+            <a href="cadastro.php" class="btn btn-secundario" style="font-size:0.82rem; padding:0.3rem 0.9rem;">Criar conta</a>
             <a href="login.php" class="btn btn-primario" style="font-size:0.82rem; padding:0.3rem 0.9rem;">
                 Entrar
             </a>
