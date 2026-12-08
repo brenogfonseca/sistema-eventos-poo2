@@ -198,29 +198,57 @@ ob_start();
         <div class="form-grupo">
             <label><input type="checkbox" name="certificado" value="1"
                 <?= $valCertificado ? 'checked' : '' ?>> Emitir certificado para este evento</label>
-            <label for="frequenciaMinima">Frequência mínima para elegibilidade</label>
-            <select id="frequenciaMinima" name="frequenciaMinima">
-                <?php foreach ([50, 75, 100] as $percentual): ?>
-                    <option value="<?= $percentual ?>" <?= (int)($_POST['frequenciaMinima'] ?? $eventoAtual['frequenciaMinima'] ?? 75) === $percentual ? 'selected' : '' ?>><?= $percentual ?>%</option>
-                <?php endforeach; ?>
-            </select>
             <label for="criterioFrequenciaCertificado">Critério de elegibilidade</label>
             <select id="criterioFrequenciaCertificado" name="criterioFrequenciaCertificado">
                 <?php $criterioAtual = $_POST['criterioFrequenciaCertificado'] ?? ($eventoAtual['criterioFrequenciaCertificado'] ?? 'PERCENTUAL'); ?>
                 <option value="PERCENTUAL" <?= $criterioAtual === 'PERCENTUAL' ? 'selected' : '' ?>>Percentual da carga horária máxima do evento</option>
                 <option value="HORAS" <?= $criterioAtual === 'HORAS' ? 'selected' : '' ?>>Quantidade mínima de horas presentes</option>
             </select>
-            <label for="frequenciaMinimaHoras">Horas mínimas presentes</label>
-            <input type="number" id="frequenciaMinimaHoras" name="frequenciaMinimaHoras" min="0.25" step="0.25" value="<?= htmlspecialchars($_POST['frequenciaMinimaHoras'] ?? number_format(($eventoAtual['frequenciaMinimaMinutos'] ?? 0) / 60, 2, '.', '')) ?>">
+            <div class="form-grupo" id="campoPercentualElegibilidade">
+                <label for="frequenciaMinima">Porcentagem mínima de frequência</label>
+                <select id="frequenciaMinima" name="frequenciaMinima">
+                    <?php foreach ([50, 75, 100] as $percentual): ?>
+                        <option value="<?= $percentual ?>" <?= (int)($_POST['frequenciaMinima'] ?? $eventoAtual['frequenciaMinima'] ?? 75) === $percentual ? 'selected' : '' ?>><?= $percentual ?>%</option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="form-grupo" id="campoHorasElegibilidade">
+                <label for="frequenciaMinimaHoras">Horas mínimas presentes</label>
+                <input type="number" id="frequenciaMinimaHoras" name="frequenciaMinimaHoras" min="0.25" step="0.25" value="<?= htmlspecialchars($_POST['frequenciaMinimaHoras'] ?? number_format(($eventoAtual['frequenciaMinimaMinutos'] ?? 0) / 60, 2, '.', '')) ?>">
+            </div>
             <label for="modoCargaHorariaCertificado">Carga horária impressa no certificado</label>
             <select id="modoCargaHorariaCertificado" name="modoCargaHorariaCertificado">
                 <?php $modoAtual = $_POST['modoCargaHorariaCertificado'] ?? ($eventoAtual['modoCargaHorariaCertificado'] ?? 'DINAMICA'); ?>
                 <option value="DINAMICA" <?= $modoAtual === 'DINAMICA' ? 'selected' : '' ?>>Dinâmica: horas validadas do participante</option>
                 <option value="FIXA" <?= $modoAtual === 'FIXA' ? 'selected' : '' ?>>Fixa: valor definido pelo organizador</option>
             </select>
-            <label for="cargaHorariaFixaHoras">Carga horária fixa (horas)</label>
-            <input type="number" id="cargaHorariaFixaHoras" name="cargaHorariaFixaHoras" min="0.25" step="0.25" value="<?= htmlspecialchars($_POST['cargaHorariaFixaHoras'] ?? number_format(($eventoAtual['cargaHorariaFixaMinutos'] ?? 0) / 60, 2, '.', '')) ?>">
+            <div class="form-grupo" id="campoCargaFixa">
+                <label for="cargaHorariaFixaHoras">Carga horária fixa (horas)</label>
+                <input type="number" id="cargaHorariaFixaHoras" name="cargaHorariaFixaHoras" min="0.25" step="0.25" value="<?= htmlspecialchars($_POST['cargaHorariaFixaHoras'] ?? number_format(($eventoAtual['cargaHorariaFixaMinutos'] ?? 0) / 60, 2, '.', '')) ?>">
+            </div>
         </div>
+
+        <script>
+        (() => {
+            const criterio = document.getElementById('criterioFrequenciaCertificado');
+            const percentual = document.getElementById('campoPercentualElegibilidade');
+            const horas = document.getElementById('campoHorasElegibilidade');
+            const modo = document.getElementById('modoCargaHorariaCertificado');
+            const fixa = document.getElementById('campoCargaFixa');
+            const certificado = document.querySelector('input[name="certificado"]');
+            function atualizar() {
+                const usaPercentual = criterio.value === 'PERCENTUAL';
+                percentual.hidden = !usaPercentual || !certificado.checked;
+                horas.hidden = usaPercentual || !certificado.checked;
+                modo.closest('.form-grupo').hidden = !certificado.checked;
+                fixa.hidden = modo.value !== 'FIXA' || !certificado.checked;
+            }
+            criterio.addEventListener('change', atualizar);
+            modo.addEventListener('change', atualizar);
+            certificado.addEventListener('change', atualizar);
+            atualizar();
+        })();
+        </script>
 
         <div class="form-grupo">
             <input type="hidden" name="inscricoesAbertas" value="0">
