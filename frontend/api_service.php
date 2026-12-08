@@ -97,7 +97,7 @@ function chamar_api(string $metodo, string $endpoint, ?array $dados = null, arra
     $respostaRaw  = curl_exec($ch);
     $statusHttp   = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $erroCurl     = curl_error($ch);
-    
+
     // ── Trata falha de conexão (API offline, porta errada etc.) ─────────────
     if ($respostaRaw === false) {
         return [
