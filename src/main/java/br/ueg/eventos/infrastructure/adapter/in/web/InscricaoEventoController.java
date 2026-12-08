@@ -49,7 +49,7 @@ public class InscricaoEventoController {
     private void inscreverNoEvento(Context ctx) {
         try {
             InscreverRequest request = ctx.bodyAsClass(InscreverRequest.class);
-            ctx.status(HttpStatus.CREATED).json(inscreverPort.executar(request.idEvento, idUsuario(ctx)));
+            ctx.status(HttpStatus.CREATED).json(inscreverPort.executar(request.idEvento, idUsuario(ctx).longValue()));
         } catch (RegraNegocioException e) { ctx.status(HttpStatus.BAD_REQUEST).result(e.getMessage()); }
         catch (Exception e) { ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).result("Erro interno ao inscrever no evento."); }
     }

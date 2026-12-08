@@ -116,7 +116,7 @@ public class QuestionarioController {
             Optional<Questionario> questionario = buscarQuestionarioPort.executar(idAtividade);
 
             if (questionario.isPresent()) {
-                autorizacao.exigirLeituraDoQuestionario(ctx, questionario.get().getId());
+                autorizacao.exigirLeituraDoQuestionario(ctx, questionario.get().getId().longValue());
                 // Se o questionário existir, retorna 200 OK com os dados.
                 ctx.status(HttpStatus.OK).json(questionario.get());
             } else {

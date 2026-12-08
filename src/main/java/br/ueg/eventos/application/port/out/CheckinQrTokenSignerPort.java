@@ -7,15 +7,23 @@ public interface CheckinQrTokenSignerPort {
 
     String emitir(Long idInscricaoEvento, Instant expiraEm);
 
+    String emitirAtividade(Long idAtividade, Instant expiraEm);
+
     DadosToken validar(String token);
 
     final class DadosToken {
         private final Long idInscricaoEvento;
         private final Instant expiraEm;
+        private final String escopo;
 
         public DadosToken(Long idInscricaoEvento, Instant expiraEm) {
+            this(idInscricaoEvento, expiraEm, "EVENTO");
+        }
+
+        public DadosToken(Long idInscricaoEvento, Instant expiraEm, String escopo) {
             this.idInscricaoEvento = idInscricaoEvento;
             this.expiraEm = expiraEm;
+            this.escopo = escopo;
         }
 
         public Long getIdInscricaoEvento() {
@@ -25,5 +33,7 @@ public interface CheckinQrTokenSignerPort {
         public Instant getExpiraEm() {
             return expiraEm;
         }
+
+        public String getEscopo() { return escopo; }
     }
 }
