@@ -164,9 +164,9 @@ public class AtividadeController {
         resposta.put("descricao", atividade.getDescricao());
         resposta.put("eventoId", atividade.getEventoId());
         resposta.put("local", atividade.getLocal());
-        resposta.put("horaInicio", atividade.getHoraInicio());
-        resposta.put("horaFim", atividade.getHoraFim());
-        resposta.put("data", atividade.getData());
+        resposta.put("horaInicio", atividade.getHoraInicio() == null ? null : atividade.getHoraInicio().toString());
+        resposta.put("horaFim", atividade.getHoraFim() == null ? null : atividade.getHoraFim().toString());
+        resposta.put("data", atividade.getData() == null ? null : atividade.getData().toString());
         resposta.put("controlaVagas", atividade.isControlaVagas());
         resposta.put("vagas", atividade.getVagas());
         resposta.put("tipo", atividade.getTipo());
@@ -211,7 +211,7 @@ public class AtividadeController {
                     buscarAtividadePorIdPort.executar(id);
             autorizacao.exigirLeituraDaProgramacao(ctx, atividade.getEventoId());
 
-            ctx.status(HttpStatus.OK).json(atividade);
+            ctx.status(HttpStatus.OK).json(respostaAtividade(atividade));
 
         } catch (AcessoNegadoException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
@@ -229,7 +229,9 @@ public class AtividadeController {
             autorizacao.exigirLeituraDaProgramacao(ctx, idEvento);
 
             ctx.status(HttpStatus.OK)
-                    .json(filtrar(listarAtividadesPorEventoPort.executar(idEvento), ctx));
+                    .json(filtrar(listarAtividadesPorEventoPort.executar(idEvento), ctx).stream()
+                            .map(this::respostaAtividade)
+                            .toList());
 
         } catch (AcessoNegadoException e) {
             ctx.status(HttpStatus.FORBIDDEN).result(e.getMessage());
@@ -252,7 +254,9 @@ public class AtividadeController {
             var filtros = new ConsultarProgramacaoPort.Filtros(idEvento,
                     ctx.queryParam("data"), ctx.queryParam("horaInicio"), ctx.queryParam("trilha"),
                     ctx.queryParam("tipo"), ctx.queryParam("categoria"), ctx.queryParam("local"));
-            ctx.status(HttpStatus.OK).json(consultarProgramacaoPort.executar(filtros));
+            ctx.status(HttpStatus.OK).json(consultarProgramacaoPort.executar(filtros).stream()
+                    .map(this::respostaAtividade)
+                    .toList());
         } catch (NumberFormatException e) {
             ctx.status(HttpStatus.BAD_REQUEST).result("O filtro eventoId deve ser numérico.");
         } catch (java.time.format.DateTimeParseException e) {

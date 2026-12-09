@@ -18,6 +18,17 @@ iniciar_sessao();
 
 $usuario = usuario_logado();
 
+// Gera o caminho público da folha de estilo a partir da URL da página. Assim
+// funciona tanto com o servidor PHP iniciado dentro de frontend/ quanto com
+// a aplicação publicada em um subdiretório.
+$diretorioUrl = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/'));
+$baseUrl = rtrim($diretorioUrl, '/.');
+$arquivoCss = __DIR__ . '/css/style.css';
+$urlCss = ($baseUrl === '' ? '' : $baseUrl) . '/css/style.css';
+if (is_file($arquivoCss)) {
+    $urlCss .= '?v=' . (string) filemtime($arquivoCss);
+}
+
 // Página ativa para destacar o link correto na navbar
 $paginaAtiva = $paginaAtiva ?? '';
 $titulo      = $titulo ?? 'Sistema de Eventos';
@@ -28,7 +39,7 @@ $titulo      = $titulo ?? 'Sistema de Eventos';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($titulo) ?> — Gestão de Eventos UEG</title>
-    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="<?= htmlspecialchars($urlCss, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
 </head>
 <body>
 
