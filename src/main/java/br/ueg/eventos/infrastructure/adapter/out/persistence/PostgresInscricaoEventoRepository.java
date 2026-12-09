@@ -1,6 +1,7 @@
 package br.ueg.eventos.infrastructure.adapter.out.persistence;
 
 import br.ueg.eventos.application.port.out.InscricaoEventoRepositoryPort;
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
 import br.ueg.eventos.domain.model.InscricaoEvento;
 import br.ueg.eventos.domain.exception.RegraNegocioException;
 
@@ -80,6 +81,12 @@ public class PostgresInscricaoEventoRepository extends PostgresRepositorySupport
 
     @Override
     public InscricaoEvento inscreverSeDisponivel(Long idEvento, Long idUsuario, int capacidadeInformada) {
+        return inscreverSeDisponivel(idEvento, idUsuario, capacidadeInformada, true);
+    }
+
+    @Override
+    public InscricaoEvento inscreverSeDisponivel(Long idEvento, Long idUsuario,
+                                                 int capacidadeInformada, boolean controlaVagas) {
         String eventoSql = "SELECT capacidade_maxima FROM eventos WHERE id = ? FOR UPDATE";
         try (Connection connection = connectionFactory.abrirConexao()) {
             connection.setAutoCommit(false);
@@ -88,7 +95,7 @@ public class PostgresInscricaoEventoRepository extends PostgresRepositorySupport
                 try (PreparedStatement statement = connection.prepareStatement(eventoSql)) {
                     statement.setLong(1, idEvento);
                     try (ResultSet rs = statement.executeQuery()) {
-                        if (!rs.next()) throw new RegraNegocioException("Evento não encontrado.");
+                        if (!rs.next()) throw new RecursoNaoEncontradoException("Evento não encontrado.");
                         capacidade = rs.getInt(1);
                     }
                 }
@@ -117,7 +124,8 @@ public class PostgresInscricaoEventoRepository extends PostgresRepositorySupport
                         ativos = rs.getLong(1);
                     }
                 }
-                if (ativos >= capacidade) throw new RegraNegocioException("Não há vagas disponíveis neste evento.");
+                if (controlaVagas && ativos >= capacidade)
+                    throw new RegraNegocioException("Não há vagas disponíveis neste evento.");
                 InscricaoEvento salva;
                 if (existente != null) {
                     try (PreparedStatement statement = connection.prepareStatement(

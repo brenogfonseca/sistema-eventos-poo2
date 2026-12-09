@@ -116,7 +116,7 @@ public class AlterarEventoService implements AlterarEventoPort {
             long ativas = inscricaoEventoRepository.listarPorEvento(comando.idEvento).stream()
                     .filter(br.ueg.eventos.domain.model.InscricaoEvento::estaAtiva)
                     .count();
-            if (comando.capacidade < ativas) {
+            if (comando.controlaVagasEvento && comando.capacidade < ativas) {
                 throw new RegraNegocioException("A capacidade não pode ficar menor que o número de inscrições ativas.");
             }
         }

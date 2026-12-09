@@ -19,7 +19,18 @@
  */
 require_once __DIR__ . '/api_service.php';
 iniciar_sessao();
-iniciar_sessao();
+
+$formatarDataEvento = static function (?string $valor, ?string $fuso): string {
+    if ($valor === null || trim($valor) === '') return '—';
+    try {
+        $zonaEvento = new DateTimeZone($fuso ?: 'America/Sao_Paulo');
+        return (new DateTimeImmutable($valor, $zonaEvento))
+            ->setTimezone($zonaEvento)
+            ->format('d/m/Y H:i');
+    } catch (Throwable $erro) {
+        return '—';
+    }
+};
 
 $usuarioAtual = usuario_logado();
 $idUsuarioLogado = id_usuario_logado();
@@ -142,8 +153,9 @@ ob_start();
         $idEvento    = $evento['id']           ?? null;
         $titulo      = $evento['titulo']      ?? 'Sem título';
         $descricao   = $evento['descricao']   ?? '';
-        $dataInicio  = isset($evento['inicio']) ? date('d/m/Y H:i', strtotime($evento['inicio'])) : '—';
-        $dataFim     = isset($evento['fim'])    ? date('d/m/Y H:i', strtotime($evento['fim']))    : '—';
+        $fusoEvento  = $evento['fusoHorario'] ?? 'America/Sao_Paulo';
+        $dataInicio  = $formatarDataEvento($evento['inicio'] ?? null, $fusoEvento);
+        $dataFim     = $formatarDataEvento($evento['fim'] ?? null, $fusoEvento);
         $capacidade  = $evento['capacidade'] ?? '—';
 
         // Lista de organizadores associados a este evento

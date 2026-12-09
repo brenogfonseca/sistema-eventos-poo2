@@ -117,6 +117,9 @@ public class RegistrarCheckinQrService implements RegistrarCheckinQrPort, Regist
     @Override
     public Frequencia executar(String token, Long idAtividade, String acao, Integer idResponsavel) {
         CheckinQrTokenSignerPort.DadosToken dados = tokenSigner.validar(token);
+        if (!"EVENTO".equals(dados.getEscopo())) {
+            throw new RegraNegocioException("Este QR não representa uma inscrição no evento.");
+        }
         return registrar(dados.getIdInscricaoEvento(), idAtividade, acao, idResponsavel,
                 MetodoIdentificacaoCheckinEnum.QR);
     }

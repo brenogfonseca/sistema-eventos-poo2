@@ -7,6 +7,7 @@ import br.ueg.eventos.application.port.out.QuestionarioRepositoryPort;
 import br.ueg.eventos.application.port.out.UsuarioRepositoryPort;
 import br.ueg.eventos.application.port.out.VinculoOrganizadorRepositoryPort;
 import br.ueg.eventos.domain.exception.AcessoNegadoException;
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
 import br.ueg.eventos.domain.exception.RegraNegocioException;
 import br.ueg.eventos.domain.model.Perfil;
 import io.javalin.http.Context;
@@ -64,7 +65,7 @@ public final class EventoAuthorization {
     public void exigirGerenciadorDaAtividade(Context ctx, Long idAtividade) {
         if (idAtividade == null || idAtividade <= 0) throw new RegraNegocioException("Atividade inválida.");
         var atividade = atividades.buscarPorId(idAtividade)
-                .orElseThrow(() -> new RegraNegocioException("Atividade não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Atividade não encontrada."));
         exigirGerenciadorDoEvento(ctx, atividade.getEventoId());
     }
 
@@ -75,9 +76,9 @@ public final class EventoAuthorization {
             return;
         }
         var evento = eventos.buscarPorId(idEvento)
-                .orElseThrow(() -> new RegraNegocioException("Evento não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Evento não encontrado."));
         if (evento.isDeletado()) {
-            throw new RegraNegocioException("Evento não encontrado.");
+            throw new RecursoNaoEncontradoException("Evento não encontrado.");
         }
         if (!evento.podeConsultarPublicamente()) {
             exigirGerenciadorDoEvento(ctx, idEvento);
@@ -89,21 +90,21 @@ public final class EventoAuthorization {
             throw new RegraNegocioException("Atividade inválida.");
         }
         var atividade = atividades.buscarPorId(idAtividade)
-                .orElseThrow(() -> new RegraNegocioException("Atividade não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Atividade não encontrada."));
         exigirLeituraDaProgramacao(ctx, atividade.getEventoId());
     }
 
     public void exigirGerenciadorDoQuestionario(Context ctx, Long idQuestionario) {
         var questionario = questionarios.buscarPorId(idQuestionario)
-                .orElseThrow(() -> new RegraNegocioException("Questionário não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Questionário não encontrado."));
         exigirGerenciadorDaAtividade(ctx, questionario.getIdAtividade().longValue());
     }
 
     public void exigirLeituraDoQuestionario(Context ctx, Long idQuestionario) {
         var questionario = questionarios.buscarPorId(idQuestionario)
-                .orElseThrow(() -> new RegraNegocioException("Questionário não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Questionário não encontrado."));
         var atividade = atividades.buscarPorId(questionario.getIdAtividade().longValue())
-                .orElseThrow(() -> new RegraNegocioException("Atividade da avaliação não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Atividade da avaliação não encontrada."));
         if (eventos != null) exigirLeituraDaProgramacao(ctx, atividade.getEventoId());
         if (!questionario.isPublicado()) {
             exigirGerenciadorDaAtividade(ctx, questionario.getIdAtividade().longValue());
@@ -112,9 +113,9 @@ public final class EventoAuthorization {
 
     public void exigirGerenciadorDaQuestao(Context ctx, Long idQuestao) {
         var questao = questoes.buscarPorId(idQuestao)
-                .orElseThrow(() -> new RegraNegocioException("Questão não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Questão não encontrada."));
         var questionario = questionarios.buscarPorId(questao.getIdQuestionario().longValue())
-                .orElseThrow(() -> new RegraNegocioException("Questionário não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Questionário não encontrado."));
         exigirGerenciadorDaAtividade(ctx, questionario.getIdAtividade().longValue());
     }
 
