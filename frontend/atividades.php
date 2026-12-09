@@ -154,6 +154,35 @@ foreach (['data', 'horaInicio', 'trilha', 'tipo', 'categoria', 'local'] as $nome
 $queryAtividades = http_build_query($filtrosAtividades);
 $atividadesResp = chamar_api('GET', "/atividades/evento/{$idEvento}" . ($queryAtividades ? '?' . $queryAtividades : ''), null, headers_autenticados());
 $atividades = $atividadesResp['erro'] ? [] : ($atividadesResp['corpo'] ?? []);
+$formatarAtividade = static function ($valor, string $tipo = 'texto'): string {
+    if (is_array($valor)) {
+        if ($tipo === 'data') {
+            $ano = $valor['year'] ?? $valor[0] ?? null;
+            $mes = $valor['month'] ?? $valor[1] ?? null;
+            $dia = $valor['day'] ?? $valor[2] ?? null;
+            if (is_numeric($ano) && is_numeric($mes) && is_numeric($dia)) {
+                return sprintf('%04d-%02d-%02d', (int) $ano, (int) $mes, (int) $dia);
+            }
+        }
+        if ($tipo === 'hora') {
+            $hora = $valor['hour'] ?? $valor[0] ?? null;
+            $minuto = $valor['minute'] ?? $valor[1] ?? null;
+            $segundo = $valor['second'] ?? $valor[2] ?? 0;
+            if (is_numeric($hora) && is_numeric($minuto) && is_numeric($segundo)) {
+                $texto = sprintf('%02d:%02d', (int) $hora, (int) $minuto);
+                return (int) $segundo === 0 ? $texto : $texto . sprintf(':%02d', (int) $segundo);
+            }
+        }
+        foreach (['nome', 'titulo', 'descricao', 'label', 'valor'] as $chave) {
+            if (isset($valor[$chave]) && is_scalar($valor[$chave])) return (string) $valor[$chave];
+        }
+        return '';
+    }
+    return is_scalar($valor) ? (string) $valor : '';
+};
+$escaparAtividade = static fn($valor, string $tipo = 'texto'): string => htmlspecialchars(
+    $formatarAtividade($valor, $tipo), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'
+);
 $pessoasResp = chamar_api('GET', "/eventos/{$idEvento}/pessoas-programacao", null, headers_autenticados());
 $pessoasPorAtividade = [];
 if (!$pessoasResp['erro']) {
@@ -317,15 +346,15 @@ ob_start();
                 $nomeLocalLinha = $atividade['local']['nome'] ?? $atividade['localNome'] ?? '';
                 $nomeTrilhaLinha = $atividade['trilha']['nome'] ?? '';
             ?>
-                <tr class="linha-programacao" data-data="<?= htmlspecialchars($atividade['data'] ?? '') ?>" data-tipo="<?= htmlspecialchars(strtolower($atividade['tipo'] ?? '')) ?>" data-categoria="<?= htmlspecialchars(strtolower($atividade['categoria'] ?? '')) ?>" data-trilha="<?= htmlspecialchars(strtolower($nomeTrilhaLinha)) ?>" data-local="<?= htmlspecialchars(strtolower($nomeLocalLinha)) ?>" data-hora="<?= htmlspecialchars($atividade['horaInicio'] ?? '') ?>" data-hora-fim="<?= htmlspecialchars($atividade['horaFim'] ?? '') ?>">
+                <tr class="linha-programacao" data-data="<?= $escaparAtividade($atividade['data'] ?? '', 'data') ?>" data-tipo="<?= $escaparAtividade(strtolower($atividade['tipo'] ?? '')) ?>" data-categoria="<?= $escaparAtividade(strtolower($atividade['categoria'] ?? '')) ?>" data-trilha="<?= $escaparAtividade(strtolower($nomeTrilhaLinha)) ?>" data-local="<?= $escaparAtividade(strtolower($nomeLocalLinha)) ?>" data-hora="<?= $escaparAtividade($atividade['horaInicio'] ?? '', 'hora') ?>" data-hora-fim="<?= $escaparAtividade($atividade['horaFim'] ?? '', 'hora') ?>">
                     <?php if (!$somenteEvento): ?><td><input type="checkbox" name="ids_atividades[]" value="<?= $idAtividade ?>" <?= isset($selecionadas[$idAtividade]) ? 'checked' : '' ?> <?= $limite && !isset($selecionadas[$idAtividade]) ? 'disabled' : '' ?> aria-label="Selecionar atividade"></td><?php endif; ?>
-                    <td><strong><?= htmlspecialchars($atividade['nome'] ?? 'Atividade') ?></strong><?php if (!empty($atividade['descricao'])): ?><br><small><?= nl2br(htmlspecialchars($atividade['descricao'])) ?></small><?php endif; ?></td>
-                    <td><?= htmlspecialchars($atividade['tipo'] ?? '—') ?></td>
-                    <td><?= htmlspecialchars($atividade['categoria'] ?? '—') ?></td>
-                    <td><?= htmlspecialchars($nomeTrilhaLinha ?: '—') ?></td>
-                    <td><?= htmlspecialchars($nomeLocalLinha ?: '—') ?></td>
-                    <td><?= htmlspecialchars($atividade['data'] ?? '—') ?></td>
-                    <td><?= htmlspecialchars($atividade['horaInicio'] ?? '—') ?>–<?= htmlspecialchars($atividade['horaFim'] ?? '—') ?></td>
+                    <td><strong><?= $escaparAtividade($atividade['nome'] ?? 'Atividade') ?></strong><?php if (!empty($atividade['descricao'])): ?><br><small><?= nl2br($escaparAtividade($atividade['descricao'])) ?></small><?php endif; ?></td>
+                    <td><?= $escaparAtividade($atividade['tipo'] ?? '—') ?></td>
+                    <td><?= $escaparAtividade($atividade['categoria'] ?? '—') ?></td>
+                    <td><?= $escaparAtividade($nomeTrilhaLinha ?: '—') ?></td>
+                    <td><?= $escaparAtividade($nomeLocalLinha ?: '—') ?></td>
+                    <td><?= $escaparAtividade($atividade['data'] ?? '—', 'data') ?></td>
+                    <td><?= $escaparAtividade($atividade['horaInicio'] ?? '—', 'hora') ?>–<?= $escaparAtividade($atividade['horaFim'] ?? '—', 'hora') ?></td>
                     <td><?= htmlspecialchars(($atividade['metodoIdentificacaoCheckin'] ?? 'QR') === 'QR' ? $tipoPresenca . ' · QR' : 'Busca por nome/CPF') ?></td>
             <td><?php foreach (($pessoasPorAtividade[$idAtividade] ?? []) as $vinculo): $pessoa = $vinculo['pessoa'] ?? []; $papelVinculo = $vinculo['papel'] ?? ''; ?><div class="speaker-card"><?php if (!empty($pessoa['fotoUrl']) && preg_match('/^https?:\/\//i', $pessoa['fotoUrl'])): ?><img class="speaker-avatar" src="<?= htmlspecialchars($pessoa['fotoUrl']) ?>" alt=""><?php else: ?><span class="speaker-avatar" aria-hidden="true">👤</span><?php endif; ?><div><strong><?= htmlspecialchars($pessoa['nome'] ?? '') ?></strong> <small>(<?= htmlspecialchars($papelVinculo) ?>)</small><?php if (!empty($pessoa['organizacao'])): ?><br><small><?= htmlspecialchars($pessoa['organizacao']) ?></small><?php endif; ?><?php if (!empty($pessoa['biografia'])): ?><p><?= nl2br(htmlspecialchars($pessoa['biografia'])) ?></p><?php endif; ?><?php if ($podeGerenciar && !empty($pessoa['id'])): ?><a href="editar_pessoa.php?evento_id=<?= $idEvento ?>&atividade_id=<?= $idAtividade ?>&pessoa_id=<?= (int)$pessoa['id'] ?>">Editar vínculo</a><?php endif; ?><?php if ($podeGerenciar && $eventoEncerrado && !empty($evento['certificado']) && in_array($papelVinculo, ['PALESTRANTE', 'APRESENTADOR'], true) && !empty($pessoa['id'])): ?><a href="atividades.php?evento_id=<?= $idEvento ?>&certificado_pessoa=<?= (int)$pessoa['id'] ?>&papel=<?= rawurlencode($papelVinculo) ?>">Baixar certificado</a><?php if (!empty($pessoa['email'])): ?> · <form method="POST" class="inline-form"><input type="hidden" name="acao" value="enviar_certificado_pessoa"><input type="hidden" name="id_pessoa" value="<?= (int)$pessoa['id'] ?>"><input type="hidden" name="papel" value="<?= htmlspecialchars($papelVinculo) ?>"><button type="submit" class="link-button">Enviar por e-mail</button></form><?php endif; ?><?php endif; ?></div></div><?php endforeach; ?></td>
                     <td><a href="avaliacoes.php?atividade_id=<?= $idAtividade ?>">Abrir</a></td>
@@ -340,9 +369,9 @@ ob_start();
     <?php else: ?>
     <div class="card"><div class="tabela-responsiva"><table class="tabela">
         <thead><tr><th>Atividade</th><th>Tipo</th><th>Categoria</th><th>Trilha</th><th>Local</th><th>Data</th><th>Horário</th><th>Presença</th><th>Programação</th><th>Avaliação</th><th>Vagas</th><?php if ($podeGerenciar): ?><th>Ações</th><?php endif; ?></tr></thead>
-        <tbody><?php foreach ($atividades as $atividade): $nomeLocalLinha = $atividade['local']['nome'] ?? $atividade['localNome'] ?? ''; $nomeTrilhaLinha = $atividade['trilha']['nome'] ?? ''; ?><tr class="linha-programacao" data-data="<?= htmlspecialchars($atividade['data'] ?? '') ?>" data-tipo="<?= htmlspecialchars(strtolower($atividade['tipo'] ?? '')) ?>" data-categoria="<?= htmlspecialchars(strtolower($atividade['categoria'] ?? '')) ?>" data-trilha="<?= htmlspecialchars(strtolower($nomeTrilhaLinha)) ?>" data-local="<?= htmlspecialchars(strtolower($nomeLocalLinha)) ?>" data-hora="<?= htmlspecialchars($atividade['horaInicio'] ?? '') ?>">
-            <td><?= htmlspecialchars($atividade['nome'] ?? '—') ?><?php if (!empty($atividade['descricao'])): ?><br><small><?= nl2br(htmlspecialchars($atividade['descricao'])) ?></small><?php endif; ?></td><td><?= htmlspecialchars($atividade['tipo'] ?? '—') ?></td><td><?= htmlspecialchars($atividade['categoria'] ?? '—') ?></td><td><?= htmlspecialchars($nomeTrilhaLinha ?: '—') ?></td><td><?= htmlspecialchars($nomeLocalLinha ?: '—') ?></td><td><?= htmlspecialchars($atividade['data'] ?? '—') ?></td>
-            <td><?= htmlspecialchars($atividade['horaInicio'] ?? '—') ?>–<?= htmlspecialchars($atividade['horaFim'] ?? '—') ?></td>
+        <tbody><?php foreach ($atividades as $atividade): $nomeLocalLinha = $atividade['local']['nome'] ?? $atividade['localNome'] ?? ''; $nomeTrilhaLinha = $atividade['trilha']['nome'] ?? ''; ?><tr class="linha-programacao" data-data="<?= $escaparAtividade($atividade['data'] ?? '', 'data') ?>" data-tipo="<?= $escaparAtividade(strtolower($atividade['tipo'] ?? '')) ?>" data-categoria="<?= $escaparAtividade(strtolower($atividade['categoria'] ?? '')) ?>" data-trilha="<?= $escaparAtividade(strtolower($nomeTrilhaLinha)) ?>" data-local="<?= $escaparAtividade(strtolower($nomeLocalLinha)) ?>" data-hora="<?= $escaparAtividade($atividade['horaInicio'] ?? '', 'hora') ?>">
+            <td><?= $escaparAtividade($atividade['nome'] ?? '—') ?><?php if (!empty($atividade['descricao'])): ?><br><small><?= nl2br($escaparAtividade($atividade['descricao'])) ?></small><?php endif; ?></td><td><?= $escaparAtividade($atividade['tipo'] ?? '—') ?></td><td><?= $escaparAtividade($atividade['categoria'] ?? '—') ?></td><td><?= $escaparAtividade($nomeTrilhaLinha ?: '—') ?></td><td><?= $escaparAtividade($nomeLocalLinha ?: '—') ?></td><td><?= $escaparAtividade($atividade['data'] ?? '—', 'data') ?></td>
+            <td><?= $escaparAtividade($atividade['horaInicio'] ?? '—', 'hora') ?>–<?= $escaparAtividade($atividade['horaFim'] ?? '—', 'hora') ?></td>
             <td><?= htmlspecialchars(($atividade['metodoIdentificacaoCheckin'] ?? 'QR') === 'QR' ? ($atividade['tipoFrequencia'] ?? 'CHECKIN') . ' · QR' : 'Busca por nome/CPF') ?></td>
             <td><?php foreach (($pessoasPorAtividade[(int)($atividade['id'] ?? 0)] ?? []) as $vinculo): $pessoa = $vinculo['pessoa'] ?? []; $papelVinculo = $vinculo['papel'] ?? ''; ?><div><?= htmlspecialchars($pessoa['nome'] ?? '') ?> <small>(<?= htmlspecialchars($papelVinculo) ?>)</small><?php if ($podeGerenciar && !empty($pessoa['id'])): ?> · <a href="editar_pessoa.php?evento_id=<?= $idEvento ?>&atividade_id=<?= (int)($atividade['id'] ?? 0) ?>&pessoa_id=<?= (int)$pessoa['id'] ?>">Editar vínculo</a><?php endif; ?><?php if ($podeGerenciar && $eventoEncerrado && !empty($evento['certificado']) && in_array($papelVinculo, ['PALESTRANTE', 'APRESENTADOR'], true) && !empty($pessoa['id'])): ?> — <a href="atividades.php?evento_id=<?= $idEvento ?>&certificado_pessoa=<?= (int)$pessoa['id'] ?>&papel=<?= rawurlencode($papelVinculo) ?>">Baixar certificado</a><?php endif; ?></div><?php endforeach; ?></td>
             <td><a href="avaliacoes.php?atividade_id=<?= (int)($atividade['id'] ?? 0) ?>">Abrir</a></td>
