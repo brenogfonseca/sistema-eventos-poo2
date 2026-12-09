@@ -98,7 +98,7 @@ O script não apaga tabelas. Ele cria ou atualiza apenas as contas e os registro
 Os dois scripts exigem `.env`, Docker Compose e um PostgreSQL local iniciado. Eles recusam bancos cujo nome não contenha `eventos`. Não execute essas cargas em uma base de produção. O seed atualiza as contas de demonstração pelo e-mail e cria os registros que ainda não existem; ele não apaga nem substitui os eventos, atividades, inscrições ou frequências já existentes. A carga também redefine as senhas das contas demo para `EventoDemo#2026`:
 
 | Nome | E-mail | Senha | Perfil/cenário |
-| --- | --- | --- |
+| --- | --- | --- | --- |
 | Administrador de Demonstração | `admin@evento.local` | `EventoDemo#2026` | Administrador |
 | Organizador Um | `organizador1@evento.local` | `EventoDemo#2026` | Organizador principal dos eventos demo |
 | Organizador Dois | `organizador2@evento.local` | `EventoDemo#2026` | Co-organizador |
