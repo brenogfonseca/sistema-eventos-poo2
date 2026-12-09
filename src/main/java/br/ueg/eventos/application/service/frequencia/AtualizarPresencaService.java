@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.frequencia;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 import br.ueg.eventos.application.port.in.frequencia.AtualizarPresencaPort;
 import br.ueg.eventos.application.port.out.FrequenciaRepositoryPort;
 import br.ueg.eventos.domain.exception.RegraNegocioException;
@@ -25,7 +27,7 @@ public class AtualizarPresencaService implements AtualizarPresencaPort {
 
         Frequencia frequencia = frequenciaRepository
                 .buscarPorId(idFrequencia)
-                .orElseThrow(() -> new RegraNegocioException(
+                .orElseThrow(() -> new RecursoNaoEncontradoException(
                         "Frequência não encontrada."
                 ));
 

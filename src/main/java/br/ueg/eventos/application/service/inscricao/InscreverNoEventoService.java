@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.inscricao;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 import br.ueg.eventos.application.port.in.inscricao.InscreverNoEventoPort;
 import br.ueg.eventos.application.port.out.EventoRepositoryPort;
 import br.ueg.eventos.application.port.out.InscricaoEventoRepositoryPort;
@@ -35,9 +37,9 @@ public class InscreverNoEventoService implements InscreverNoEventoPort {
             throw new RegraNegocioException("O id do usuário excede o limite aceito pelo sistema.");
         }
         usuarioRepository.buscarPorId(idUsuarioInt)
-                .orElseThrow(() -> new RegraNegocioException("Usuário não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado."));
         Evento evento = eventoRepository.buscarPorId(idEvento)
-                .orElseThrow(() -> new RegraNegocioException("Evento não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Evento não encontrado."));
         LocalDateTime agora = LocalDateTime.now(java.time.ZoneId.of(evento.getFusoHorario()));
         if (!evento.podeReceberInscricoes(agora))
             throw new RegraNegocioException("O evento não está aceitando inscrições neste momento.");

@@ -122,7 +122,7 @@ classDiagram
 
 ### D-05 — Check-in por QR e busca configurável
 
-**Decisão:** cada atividade escolhe `QR` ou busca por nome/CPF. O QR temporário da atividade é assinado, contém a referência da atividade e expira na janela de cinco minutos; o participante confirma a presença na página web. O leitor desktop também pode decodificar QR de imagem.
+**Decisão:** cada atividade escolhe `QR` ou busca por nome/CPF. O QR temporário da atividade é assinado, contém a referência da atividade e expira na janela de cinco minutos; o participante entra na conta, informa nome e e-mail cadastrados e confirma a própria presença na página web, que compara os dados à sessão antes de chamar a API. O leitor desktop também pode decodificar QR de imagem.
 
 **Alternativas consideradas:** CPF completo no QR ou token sem expiração. Foram descartadas para não expor dados pessoais e limitar reutilização de captura antiga. O QR pessoal da inscrição do evento permanece disponível para o leitor legado.
 
@@ -144,11 +144,13 @@ classDiagram
 
 **Alternativas consideradas:** contar cada atividade simultânea em duplicidade, dar presença em atividade não validada, ou implementar elegibilidade e carga por `if/else` espalhados nos serviços. Foram descartadas para respeitar o teto real do evento e manter cada política testável de forma isolada.
 
+**Herança (ROO-06):** o modelo de negócio usa composição para papéis e políticas porque participante, organizador e colaborador são permissões/vínculos de uma mesma conta, não subtipos com estado próprio. A herança fica restrita às exceções (`AcessoNegadoException`, `ConflitoNegocioException` e `RecursoNaoEncontradoException` especializam a hierarquia de exceções de domínio/Java) e às implementações de interfaces polimórficas; não foi criada uma hierarquia de entidades apenas para reaproveitar campos.
+
 **Impacto:** políticas e especificações podem ser testadas/trocadas sem alterar os clientes. A emissão é registrada como histórico imutável; atualizações posteriores das regras não devem reescrever o certificado já emitido.
 
 ### D-08 — Testes, demonstração e refatoração
 
-**Estratégia de testes:** testes unitários de domínio sem interface; testes de infraestrutura para senha e PDF; testes de serviço, segurança e integração ainda devem crescer para cobrir todos os casos da matriz. Em 08/12/2026, `mvn test` terminou com código 0 e `mvn -Pdesktop test-compile` terminou com código 0. `mvn clean test` não foi executado nesta rodada para não limpar os artefatos que podem estar sendo usados pela API aberta; não houve demonstração ponta a ponta nem carga PostgreSQL nesta validação.
+**Estratégia de testes:** testes unitários de domínio sem interface; testes de infraestrutura para senha, PDF e assinatura HMAC; teste de aplicação para cálculo da frequência do certificado. Em 08/12/2026, `mvn test` terminou com código 0 (41 testes em 12 suítes) e `mvn -Pdesktop test-compile` terminou com código 0. `mvn clean test` não foi executado nesta rodada para não limpar os artefatos que podem estar sendo usados pela API aberta; não houve demonstração ponta a ponta nem carga PostgreSQL nesta validação.
 
 **Dados de demonstração:** `src/main/resources/db/seed/demo_seed.sql` cria contas e cenários CA-01 a CA-08; `performance_seed.sql` prepara 500 participantes e 100 atividades. `tools/carregar_dados_demo.ps1` e o README documentam as cargas. A execução das cargas e a medição de latência ainda precisam ser realizadas em PostgreSQL local.
 

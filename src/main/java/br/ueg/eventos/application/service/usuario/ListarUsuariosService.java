@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.usuario;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 
 import br.ueg.eventos.domain.exception.AcessoNegadoException;
 import br.ueg.eventos.application.port.in.usuario.ListarUsuariosPort;
@@ -35,7 +37,7 @@ public class ListarUsuariosService implements ListarUsuariosPort {
 
     private Usuario carregarExecutor(Integer idExecutor) {
         return usuarioRepository.buscarPorId(idExecutor)
-                .orElseThrow(() -> new RegraNegocioException(
+                .orElseThrow(() -> new RecursoNaoEncontradoException(
                         "Executor não encontrado com o id: " + idExecutor));
     }
 }

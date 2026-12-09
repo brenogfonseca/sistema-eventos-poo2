@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.usuario;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 
 import br.ueg.eventos.domain.exception.AcessoNegadoException;
 import br.ueg.eventos.application.port.in.usuario.AlterarSenhaUsuarioPort;
@@ -26,11 +28,11 @@ public class AlterarSenhaUsuarioService implements AlterarSenhaUsuarioPort {
     @Override
     public Usuario executar(ComandoAlterarSenha comando) {
         Usuario usuario = usuarioRepository.buscarPorId(comando.idUsuario)
-                .orElseThrow(() -> new RegraNegocioException(
+                .orElseThrow(() -> new RecursoNaoEncontradoException(
                         "Usuário não encontrado com o id: " + comando.idUsuario));
 
         Usuario executor = usuarioRepository.buscarPorId(comando.idExecutor)
-                .orElseThrow(() -> new RegraNegocioException("Usuário executor não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário executor não encontrado."));
         if (!comando.idUsuario.equals(comando.idExecutor) && !executor.podeAlterarPerfil()) {
             throw new AcessoNegadoException("Acesso negado: só é permitido alterar a própria senha.");
         }

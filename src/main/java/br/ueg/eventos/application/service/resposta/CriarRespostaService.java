@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.resposta;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 import br.ueg.eventos.application.port.in.resposta.CriarRespostaPort;
 import br.ueg.eventos.application.port.out.RespostaRepositoryPort;
 import br.ueg.eventos.application.port.out.AtividadeRepositoryPort;
@@ -44,9 +46,9 @@ public class CriarRespostaService implements CriarRespostaPort {
             throw new RegraNegocioException("Questão, usuário autenticado e resposta são obrigatórios.");
         }
         Questao questao = questoes.buscarPorId(comando.idQuestao)
-                .orElseThrow(() -> new RegraNegocioException("Questão não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Questão não encontrada."));
         var questionario = questionarios.buscarPorId(questao.getIdQuestionario().longValue())
-                .orElseThrow(() -> new RegraNegocioException("Questionário não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Questionário não encontrado."));
         if (!questionario.isPublicado()) throw new RegraNegocioException("Este questionário ainda não está publicado.");
         if (respostaRepository.buscarPorIdQuestao(comando.idQuestao).stream()
                 .anyMatch(resposta -> resposta.getIdUsuario().equals(comando.idUsuario))) {
@@ -54,7 +56,7 @@ public class CriarRespostaService implements CriarRespostaPort {
         }
 
         Atividade atividade = atividades.buscarPorId(questionario.getIdAtividade().longValue())
-                .orElseThrow(() -> new RegraNegocioException("Atividade da avaliação não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Atividade da avaliação não encontrada."));
         Inscricao inscricao = inscricoes.listarPorAtividade(atividade.getId()).stream()
                 .filter(item -> item.estaAtiva() && item.getIdUsuario().equals(comando.idUsuario.longValue()))
                 .findFirst()

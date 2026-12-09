@@ -27,11 +27,16 @@ Authorization: Bearer <token>
 | `POST /eventos/{id}/organizadores` | Adiciona co-organizador: `{ "email": "coorganizador@example.org" }`; criador principal ou administrador. |
 | `DELETE /eventos/{id}/organizadores/{idUsuario}` | Remove co-organizador; o criador principal não pode ser removido. |
 | `GET /atividades/evento/{idEvento}` | Consulta programação publicada ou, com sessão de organizador, programação em rascunho. |
+| `GET /atividades/{id}` | Consulta uma atividade; a API só expõe atividades de eventos visíveis para a conta. |
 | `GET /programacao?eventoId=1&data=2027-04-10&horaInicio=09:00&trilha=Dev&tipo=Oficina&categoria=Acadêmica&local=Lab` | Consulta pública da programação com filtros combináveis. |
 | `POST /atividades` | Cria atividade. |
 | `PUT /atividades/{id}` | Atualiza atividade. |
 | `DELETE /atividades/{id}` | Exclui atividade quando as regras permitem. |
 | `GET /locais` | Lista locais para contas autenticadas. Escrita é restrita ao administrador. |
+| `GET /locais/{id}` | Consulta um local pelo identificador. |
+| `POST /locais` | Cria local; exige administrador. Exemplo: `{ "nome": "Auditório 1" }`. |
+| `PUT /locais/{id}` | Altera local; exige administrador. |
+| `DELETE /locais/{id}` | Remove local conforme as referências existentes; exige administrador. |
 | `POST /atividades/{id}/pessoas` | Vincula palestrante, apresentador ou responsável à atividade. |
 | `PUT /atividades/{id}/pessoas/{idPessoa}` | Atualiza dados compartilhados da pessoa e seu papel nesta atividade; apenas administrador/organizador. |
 | `DELETE /atividades/{id}/pessoas/{idPessoa}` | Remove a pessoa desta atividade, preservando vínculos dela com outras atividades. |
@@ -90,6 +95,9 @@ Exemplo de atividade:
 
 | Método e rota | Uso |
 |---|---|
+| `GET /inscricoes/{id}` | Consulta uma inscrição; o participante consulta a própria, e a equipe autorizada pode consultar inscrições da atividade. |
+| `GET /inscricoes/atividade/{idAtividade}` | Lista inscrições de uma atividade; acesso restrito à equipe organizadora daquela atividade. |
+| `GET /inscricoes/usuario/{idUsuario}` | Lista inscrições do próprio usuário ou de qualquer usuário quando a sessão é de administrador. |
 | `POST /inscricoes/evento` | Inscreve a conta autenticada: `{ "idEvento": 1 }`. |
 | `GET /inscricoes/eventos/usuario/{idUsuario}` | Lista inscrições da própria conta. |
 | `PUT /inscricoes/evento/{id}/atividades` | Substitui escolhas: `{ "idsAtividades": [1, 2] }`. A API valida inscrição ativa, horário, capacidade e evento. |
@@ -103,6 +111,8 @@ Exemplo de atividade:
 | `GET /atividades/{id}/participantes-checkin?q=...` | Busca inscritos ativos daquela atividade por nome ou CPF, conforme o método configurado; CPF é mascarado na resposta. |
 | `POST /frequencias/checkin-participante` | Registra check-in por identificação nominal: `{ "idInscricaoEvento": 1, "idAtividade": 1, "acao": "CHECKIN" }`. |
 | `POST /frequencias/manual` | Somente administrador/organizador pode corrigir presença ou falta; cada correção é registrada com origem `CORRECAO_ORGANIZADOR`, responsável e instante. |
+| `GET /frequencias/{id}` | Consulta um registro de frequência conforme a autorização do evento. |
+| `GET /inscricoes/{idInscricao}/frequencias` | Lista o histórico de marcações de uma inscrição, conforme autorização do evento. |
 | `GET /frequencias/atividade/{id}/participantes` | Lista presença atual dos inscritos ativos para correção pelo organizador. |
 | `POST /atividades/{id}/colaboradores` | Organizador vincula uma conta existente por e-mail para registrar presença nesta atividade. |
 | `GET /atividades/{id}/colaboradores` | Lista colaboradores vinculados; acesso restrito a administrador/organizador. |
@@ -114,7 +124,7 @@ Exemplo de atividade:
 | `POST /eventos/{idEvento}/pessoas-programacao/{idPessoa}/certificado/enviar-email?papel=PALESTRANTE` | Envia certificado da pessoa vinculada; exige organizador e e-mail cadastrado para a pessoa. |
 | `GET /certificados/verificar/{codigo}` | Verificação pública; retorna titular, evento, tipo, carga horária e data de emissão ou `404`. |
 
-A ação de registro depende da política: `CHECKIN`; `ENTRADA` e `SAIDA`; ou `PRESENTE`. Administradores e organizadores podem corrigir presença ou ausência; colaboradores vinculados podem somente registrar presença, sem alterar o status posteriormente. O método QR ou busca por nome/CPF é configurado por atividade. No QR temporário da atividade, o participante autenticado confirma a própria presença; o token só permite registrar no evento/atividade para o qual foi emitido.
+A ação de registro depende da política: `CHECKIN`; `ENTRADA` e `SAIDA`; ou `PRESENTE`. Administradores e organizadores podem corrigir presença ou ausência; colaboradores vinculados podem somente registrar presença, sem alterar o status posteriormente. O método QR ou busca por nome/CPF é configurado por atividade. No QR temporário da atividade, o participante entra na conta e confirma o nome e o e-mail cadastrados; o site confere esses dados com a sessão autenticada, e a API valida o token assinado e registra somente para a atividade indicada.
 
 O evento configura `criterioFrequenciaCertificado` como `PERCENTUAL` (com `frequenciaMinima` em 50, 75 ou 100) ou `HORAS` (com `frequenciaMinimaMinutos`). A carga impressa no certificado pode ser `DINAMICA` (minutos validados do participante) ou `FIXA` (valor de `cargaHorariaFixaMinutos`). O cálculo divide a programação pelos limites de início/fim: cada trecho simultâneo conta uma vez no total do evento, e trechos de horários diferentes se somam. A carga individual considera os trechos das atividades escolhidas em que a frequência foi validada.
 

@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.frequencia;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 import br.ueg.eventos.application.port.in.frequencia.GerarCheckinQrPort;
 import br.ueg.eventos.application.port.out.CheckinQrTokenSignerPort;
 import br.ueg.eventos.application.port.out.EventoRepositoryPort;
@@ -43,13 +45,13 @@ public class GerarCheckinQrService implements GerarCheckinQrPort {
             throw new AcessoNegadoException("É necessário autenticar para gerar o QR Code.");
         }
         InscricaoEvento inscricao = inscricaoRepository.buscarPorId(idInscricaoEvento)
-                .orElseThrow(() -> new RegraNegocioException("Inscrição no evento não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Inscrição no evento não encontrada."));
         if (!inscricao.estaAtiva()) throw new RegraNegocioException("A inscrição no evento está cancelada.");
         if (!inscricao.getIdUsuario().equals(idUsuario.longValue())) {
             throw new AcessoNegadoException("A inscrição no evento não pertence ao usuário autenticado.");
         }
         Evento evento = eventoRepository.buscarPorId(inscricao.getIdEvento())
-                .orElseThrow(() -> new RegraNegocioException("Evento da inscrição não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Evento da inscrição não encontrado."));
         Instant expiraEm = evento.getPeriodo().getFim()
                 .atZone(ZoneId.of(evento.getFusoHorario())).toInstant();
         if (!expiraEm.isAfter(clock.instant())) {

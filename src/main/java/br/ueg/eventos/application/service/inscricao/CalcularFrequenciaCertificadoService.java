@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.inscricao;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 import br.ueg.eventos.application.port.in.inscricao.CalcularFrequenciaCertificadoPort;
 import br.ueg.eventos.application.port.out.AtividadeRepositoryPort;
 import br.ueg.eventos.application.port.out.EventoRepositoryPort;
@@ -47,9 +49,9 @@ public class CalcularFrequenciaCertificadoService implements CalcularFrequenciaC
     @Override
     public Resultado executar(Long idInscricaoEvento, Long idUsuario) {
         InscricaoEvento inscricaoEvento = inscricaoEventoRepository.buscarPorId(idInscricaoEvento)
-                .orElseThrow(() -> new RegraNegocioException("Inscrição no evento não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Inscrição no evento não encontrada."));
         Evento evento = eventoRepository.buscarPorId(inscricaoEvento.getIdEvento())
-                .orElseThrow(() -> new RegraNegocioException("Evento não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Evento não encontrado."));
         if (!inscricaoEvento.estaAtiva()) throw new RegraNegocioException("A inscrição no evento está cancelada.");
         if (idUsuario == null || !inscricaoEvento.getIdUsuario().equals(idUsuario)) {
             throw new AcessoNegadoException("Só é permitido consultar a própria frequência.");

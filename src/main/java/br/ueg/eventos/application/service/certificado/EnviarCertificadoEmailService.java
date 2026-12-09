@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.certificado;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 import br.ueg.eventos.application.port.in.certificado.EnviarCertificadoEmailPort;
 import br.ueg.eventos.application.port.in.inscricao.EmitirCertificadoPort;
 import br.ueg.eventos.application.port.in.pessoa.EmitirCertificadoProgramacaoPort;
@@ -37,9 +39,9 @@ public final class EnviarCertificadoEmailService implements EnviarCertificadoEma
 
     @Override public Resultado enviarParticipante(Long idInscricaoEvento, Long idUsuario) {
         var inscricao = inscricoes.buscarPorId(idInscricaoEvento)
-                .orElseThrow(() -> new RegraNegocioException("Inscrição no evento não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Inscrição no evento não encontrada."));
         var usuario = usuarios.buscarPorId(Math.toIntExact(idUsuario))
-                .orElseThrow(() -> new RegraNegocioException("Participante não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Participante não encontrado."));
         var documento = emitirParticipante.executar(idInscricaoEvento, idUsuario);
         return enviar(usuario.getEmail(), "Seu certificado do evento", "Olá, " + usuario.getNome()
                 + ". Seu certificado do evento está anexado.", documento.nomeArquivo(), documento.conteudo(),

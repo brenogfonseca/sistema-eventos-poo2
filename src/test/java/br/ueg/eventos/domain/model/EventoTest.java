@@ -39,4 +39,13 @@ class EventoTest {
         evento.configurarPublicacao("PRESENCIAL", "RASCUNHO", "America/Sao_Paulo");
         assertFalse(evento.isInscricoesAbertas());
     }
+
+    @Test
+    void normalizaEspacosNasBordasDoTitulo() {
+        Evento evento = new Evento("  Jornada de Tecnologia  ", "Descrição",
+                new Periodo(LocalDateTime.parse("2027-04-10T08:00:00"),
+                        LocalDateTime.parse("2027-04-10T18:00:00")), 100);
+
+        assertEquals("Jornada de Tecnologia", evento.getTitulo());
+    }
 }

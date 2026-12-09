@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.local;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 import br.ueg.eventos.application.port.in.local.BuscarLocalPorIdPort;
 import br.ueg.eventos.application.port.out.LocalRepositoryPort;
 import br.ueg.eventos.domain.exception.RegraNegocioException;
@@ -37,6 +39,6 @@ public class BuscarLocalPorIdService implements BuscarLocalPorIdPort {
         // O método 'buscarPorId' retorna um Optional, que ajuda a evitar NullPointerException.
         return localRepository.buscarPorId(id)
                 // Se o Optional estiver vazio (ou seja, não encontrou o ID), lança uma exceção de negócio controlada.
-                .orElseThrow(() -> new RegraNegocioException("Local não encontrado com o ID: " + id));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Local não encontrado com o ID: " + id));
     }
 }

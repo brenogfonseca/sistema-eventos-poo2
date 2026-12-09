@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.frequencia;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 import br.ueg.eventos.application.port.in.frequencia.RegistrarFrequenciaPort;
 import br.ueg.eventos.application.port.out.FrequenciaRepositoryPort;
 import br.ueg.eventos.application.port.out.InscricaoRepositoryPort;
@@ -33,7 +35,7 @@ public class RegistrarFrequenciaService implements RegistrarFrequenciaPort {
 
         Inscricao inscricao = inscricaoRepository
                 .buscarPorId(comando.idInscricao)
-                .orElseThrow(() -> new RegraNegocioException(
+                .orElseThrow(() -> new RecursoNaoEncontradoException(
                         "Inscrição não encontrada."
                 ));
 

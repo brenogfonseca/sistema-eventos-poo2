@@ -9,23 +9,23 @@ Esta matriz usa os identificadores da Especificação de Requisitos revisada, in
 - **Pendente**: não há implementação suficiente identificada.
 - **Desejável / Opcional**: classificação do próprio requisito no PDF; não faz parte do núcleo obrigatório.
 
-O projeto foi analisado estaticamente nesta rodada. Não foram executados Maven, testes, desktop nem fluxos de navegador. A equipe informou que já executou e verificou o site anteriormente; essa evidência não foi repetida aqui.
+Nesta revisão, `mvn -q test` terminou com código 0: 41 testes em 12 suítes, sem falhas, erros ou testes ignorados. `mvn -Pdesktop -q test-compile` também terminou com código 0. A suíte inclui testes de serviço para cálculo de frequência do certificado e testes dos signatários HMAC para QR e sessão, cobrindo validação, adulteração, expiração de QR e segredo insuficiente. Isso não comprova os fluxos completos em navegador, a execução das migrations/seeds em um PostgreSQL vazio, concorrência real ou desempenho. Esses cenários permanecem como demonstrações pendentes.
 
 ## Requisitos funcionais
 
 | Requisito | ROO relacionado | Responsabilidade / implementação | Teste ou demonstração | Status |
 |---|---|---|---|---|
-| RF-01 — Cadastro com nome, e-mail e senha | ROO-01, 02, 07, 11 | `CadastrarUsuarioService`, `Usuario`, `UsuarioController`, `cadastro.php` | Criar conta pela Web e tentar repetir e-mail | Implementado no código; execução pendente nesta revisão |
+| RF-01 — Cadastro com nome, e-mail e senha | ROO-01, 02, 07, 11 | `CadastrarUsuarioService`, `Usuario`, `UsuarioController`, `cadastro.php` | Criar conta pela Web e repetir e-mail/CPF | Implementado no código; cobertura automatizada existente passou, demonstração HTTP/DB pendente |
 | RF-02 — Autenticação e autorização por perfil | ROO-04, 07, 08, 09, 11 | `AuthController`, `BearerAuthenticationFilter`, `EventoAuthorization`, `Pbkdf2PasswordEncryptor` | Login e tentativa de rota protegida com perfil sem permissão | Implementado no código; falta consolidar demonstração de todos os perfis |
 | RF-03 — Consultar e atualizar dados do participante | ROO-01, 02, 03, 07 | `AlterarDadosUsuarioService`, `UsuarioController`, `frontend/perfil.php`, aba de perfil no JavaFX | Atualizar nome/e-mail/CPF e consultar novamente; alterar senha | Parcial; validar CPF e paridade da atualização nas duas interfaces |
 | RF-04 — Criar, editar, consultar e encerrar eventos | ROO-01, 02, 07, 09 | `Evento`, serviços de evento, `EventoController`, PostgreSQL | Criar, publicar, encerrar e consultar evento em Web e Desktop | Implementado no código; integração não reexecutada |
 | RF-05 — Cadastrar atividades de diferentes tipos | ROO-01, 02, 04 | `Atividade`, `CadastrarAtividadeService`, `AtividadeController`, formulários de atividade | Criar atividades de tipos distintos e tipo personalizado | Parcial; revisar uniformidade do campo tipo na Web e Desktop |
 | RF-06 — Organizar por trilha, categoria ou espaço | ROO-01, 04, 07, 09 | `Trilha`, `Local`, categorias, consulta/agrupamento de programação | Filtrar e agrupar atividades por trilha, categoria e local | Implementado no código; teste combinado pendente |
 | RF-07 — Detectar conflito de local e horário | ROO-02, 04, 07 | `Periodo`, `ConsultarConflitosLocalAtividadeService`, formulários | Criar duas atividades sobrepostas no mesmo local; conferir alerta não bloqueante | Implementado no código; demonstração pendente nesta revisão |
-| RF-08 — Vincular pessoas e papéis às atividades | ROO-01, 04, 07, 09 | `PessoaProgramacao`, `VincularPessoaProgramacaoService`, `PessoaProgramacaoController` | Vincular palestrante/apresentador e consultar programação | Parcial; endpoints de edição e remoção do vínculo ainda não identificados |
+| RF-08 — Vincular pessoas e papéis às atividades | ROO-01, 04, 07, 09 | `PessoaProgramacao`, `VincularPessoaProgramacaoService`, `PessoaProgramacaoController` | Vincular, editar e remover vínculo; consultar programação | Implementado no código (`POST`, `PUT` e `DELETE /atividades/{id}/pessoas`); demonstração manual pendente |
 | RF-09 — Consultar programação com filtros combináveis | ROO-04, 07, 09 | `ConsultarProgramacaoService`, `AtividadeController`, `programacao.php`, filtros Desktop | Combinar pelo menos três filtros e comparar os resultados | Implementado no código; consulta geral sem carga de demonstração pendente |
 | RF-10 — Publicar página Web de eventos | ROO-09 | `frontend/eventos.php`, `layout.php`, API de eventos | Abrir a página sem login e visualizar eventos publicados | Implementado no código; execução não repetida nesta revisão |
-| RF-11 — Exibir programação e pessoas em destaque | ROO-01, 04, 09 | `atividades.php`, `programacao.php`, pessoas vinculadas e fallback de foto | Consultar atividade com pessoa com e sem foto | Parcial; verificar apresentação completa de papel/biografia nas duas interfaces |
+| RF-11 — Exibir programação e pessoas em destaque | ROO-01, 04, 09 | `atividades.php`, `programacao.php`, pessoas vinculadas e fallback de foto | Consultar atividade com pessoa com e sem foto nas interfaces Web e Desktop | Implementado no código; verificação visual nas duas interfaces pendente |
 | RF-12 — Cadastrar e inscrever pelo site | ROO-04, 07, 09 | `InscreverNoEventoService`, `InscricaoEventoController`, `eventos.php` | Cadastro e inscrição até confirmação; conferir persistência | Implementado no código; caminho ponta a ponta não repetido |
 | RF-13 — Configurar inscrição por evento e atividade | ROO-01, 02, 04, 07 | `ModoInscricaoEvento`, `Evento`, `Atividade`, configuração Web/Desktop | Testar `ESCOLHA_ATIVIDADES` e `APENAS_EVENTO` com vagas ligadas/desligadas | Parcial; confirmar comportamento para todas as combinações de vagas |
 | RF-14 — Controlar vagas | ROO-02, 04, 07 | capacidade de atividade, seleção de inscrição e transação PostgreSQL | Disputar a última vaga com duas inscrições e cancelar uma | Implementado no código; teste concorrente pendente |
@@ -35,7 +35,7 @@ O projeto foi analisado estaticamente nesta rodada. Não foram executados Maven,
 | RF-18 — Tratar conflito de horário na seleção | ROO-02, 04, 05, 07 | `Periodo`, `SelecionarAtividadesService`, avisos da interface | Selecionar atividades que se sobrepõem e confirmar mensagem | Parcial; API impede a seleção, mas confirmar pré-aviso em ambas as interfaces |
 | RF-19 — Configurar política de frequência | ROO-01, 02, 05, 07 | `TipoFrequenciaEnum`, `PoliticaFrequencia` e estratégias | Exercitar check-in único, entrada/saída e manual | Implementado no código; cobertura automatizada limitada |
 | RF-20 — Gerar QR associado à frequência | ROO-05, 07, 09 | `GerarQrAtividadeService`, QR da atividade e QR da inscrição | Gerar os dois tokens e conferir escopo/expiração | Implementado no código; conferir fluxo atualizado com API em execução |
-| RF-21 — Proteger conteúdo do QR | ROO-02, 07, 08 | signatários HMAC, tokens temporários e bearer | Inspecionar payload e rejeitar adulteração/expiração | Parcial; teste de segurança automatizado ainda não identificado |
+| RF-21 — Proteger conteúdo do QR | ROO-02, 07, 08 | signatários HMAC, tokens temporários e bearer | `HmacCheckinQrTokenSignerTest`: token válido, adulterado, expirado e segredo insuficiente | Parcial; assinatura tem teste unitário, mas ainda falta demonstrar leitura e autorização ponta a ponta |
 | RF-22 — Registrar frequência por QR | ROO-02, 05, 07, 09 | `RegistrarCheckinQrService`, `RegistrarCheckinQrAtividadeService` | Leitura válida, repetida, expirada e não inscrita | Implementado no código; testes de serviço pendentes |
 | RF-23 — Lançar/corrigir frequência manualmente | ROO-02, 04, 07 | `RegistrarPresencaManualService`, `FrequenciaController`, autorização | Organizador corrige presença e colaborador tenta fazê-lo | Implementado no código; teste de autorização pendente |
 | RF-24 — Criar questionários configuráveis | ROO-01, 02, 04, 07 | `Questionario`, `CriarQuestionarioService`, `QuestionarioController` | Criar/publicar questionário por atividade | Implementado no código; paridade de gestão nas interfaces é parcial |
@@ -56,7 +56,7 @@ O projeto foi analisado estaticamente nesta rodada. Não foram executados Maven,
 
 | Requisito | ROO relacionado | Responsabilidade / implementação | Teste ou demonstração | Status |
 |---|---|---|---|---|
-| RN-01 — E-mail identifica conta única | ROO-02, 03 | `Email`, restrições únicas e `CadastrarUsuarioService` | Cadastro concorrente com mesmo e-mail | Implementado no código; conflito SQLState 23505 precisa de confirmação |
+| RN-01 — E-mail identifica conta única | ROO-02, 03 | `Email`, restrições únicas e `CadastrarUsuarioService`; `PostgresUsuarioRepository` converte SQLState `23505` em conflito de negócio | Repetir e-mail/CPF e verificar resposta HTTP 409 | Implementado no código; cenário concorrente no PostgreSQL ainda precisa de demonstração |
 | RN-02 — Foto de pessoa opcional | ROO-02, 09 | `PessoaProgramacao` e renderização com fallback | Vincular pessoa sem foto | Implementado no código |
 | RN-03 — Atividades simultâneas, trilhas, tipos e locais | ROO-01, 04, 07 | `Evento`, `Atividade`, `Periodo`, categoria, trilha, local | Criar atividades paralelas em locais diferentes | Implementado no código |
 | RN-04 — Estado controla visibilidade/inscrição | ROO-02, 04, 07 | `StatusEvento`, serviços e filtros de autorização | Acessar rascunho, publicado, encerrado e cancelado como perfis distintos | Parcial; revisar inscritos consultando eventos cancelados |
@@ -65,7 +65,7 @@ O projeto foi analisado estaticamente nesta rodada. Não foram executados Maven,
 | RN-07 — Política uniforme de conflito | ROO-02, 04, 07 | `Periodo.conflitaCom`, seleção e conflito de local | Mesmo período com e sem conflito de local/atividade | Implementado no código; documentar escolha alerta/bloqueio por fluxo |
 | RN-08 — Agenda deriva de escolhas ativas | ROO-01, 02, 04 | `ListarAtividadesEscolhidasService` e agenda | Cancelar escolha e confirmar remoção da agenda | Implementado no código |
 | RN-09 — Política de presença por atividade | ROO-01, 02, 05 | `PoliticaFrequencia` e estratégias concretas | Testes polimórficos por estratégia | Implementado no código; cobertura ainda curta |
-| RN-10 — QR sem senha/dado sensível | ROO-02, 07, 08 | token HMAC com escopo e expiração | Decodificar payload e tentar adulterar assinatura | Parcial; teste de signer pendente |
+| RN-10 — QR sem senha/dado sensível | ROO-02, 07, 08 | token HMAC com escopo e expiração | Testes dos signatários QR e bearer rejeitam adulteração; QR também verifica expiração | Parcial; falta revisar/demonstrar o conteúdo decodificado e o fluxo completo no cliente móvel |
 | RN-11 — Frequência guarda instante, origem e responsável manual | ROO-02, 07 | entidade `Frequencia`, migração timezone e PostgreSQL | Criar presença QR/manual e inspecionar registro | Implementado no código |
 | RN-12 — Correção manual rastreável | ROO-02, 04, 07 | origem, responsável e histórico de `Frequencia` | Corrigir presença e consultar histórico | Parcial; página de auditoria e teste de histórico a validar |
 | RN-13 — Só inscrito e presente avalia | ROO-02, 04, 07 | `CriarRespostaService` | Tentativa válida e inelegível | Implementado no código |
@@ -81,21 +81,21 @@ O projeto foi analisado estaticamente nesta rodada. Não foram executados Maven,
 
 | Requisito | ROO relacionado | Responsabilidade / implementação | Teste ou demonstração | Status |
 |---|---|---|---|---|
-| RNF-01 — Arquitetura em camadas/hexagonal | ROO-04, 07, 08, 09 | `domain`, `application`, `infrastructure`, `desktop`, PHP cliente | Inspecionar dependências e composição em `Main` | Parcial; controladores de presença ainda concentram consultas |
+| RNF-01 — Arquitetura em camadas/hexagonal | ROO-04, 07, 08, 09 | `domain`, `application`, `infrastructure`, `desktop`, PHP cliente | Inspecionar dependências e composição em `Main` | Implementado no código; controllers REST chamam ports/services, demonstração integrada pendente |
 | RNF-02 — Integração pelo mesmo API/banco | ROO-07, 09 | PHP e JavaFX consomem API; PostgreSQL compartilhado | Gravar por um cliente e consultar no outro | Implementado no código; demonstração pendente nesta revisão |
-| RNF-03 — Java obrigatório no núcleo POO | ROO-01 a 12 | núcleo Java e cliente JavaFX | Inspecionar fontes e compilar perfil desktop | Implementado no código; compilação ainda não executada nesta rodada |
-| RNF-04 — Banco relacional, esquema e dados reproduzíveis | ROO-07, 09, 12 | migrações PostgreSQL V1–V14 | Banco vazio, aplicar todas as migrações e popular dados mínimos | Parcial; seed demonstrativo reproduzível não foi criado |
+| RNF-03 — Java obrigatório no núcleo POO | ROO-01 a 12 | núcleo Java e cliente JavaFX | Inspecionar fontes e compilar perfil Desktop | Implementado no código; `mvn -Pdesktop -q test-compile` passou |
+| RNF-04 — Banco relacional, esquema e dados reproduzíveis | ROO-07, 09, 12 | migrações PostgreSQL V1–V14, `demo_seed.sql` e `tools/carregar_dados_demo.ps1` | Banco vazio, aplicar todas as migrações e popular dados mínimos | Parcial; arquivos e instruções existem, execução em banco vazio ainda não foi demonstrada |
 | RNF-05 — Senhas com hash apropriado | ROO-02, 08 | `Pbkdf2PasswordEncryptor` | Verificar que hash difere da senha e autenticação funciona | Implementado no código; teste de migração antiga já existente |
 | RNF-06 — Autorização aplicada no servidor | ROO-02, 07, 11 | filtro Bearer, autorização por evento/atividade e serviços | Chamar endpoint diretamente sem permissão | Implementado no código; revisar todos os endpoints após compile |
 | RNF-07 — Validar entradas sem corromper dados | ROO-02, 11 | objetos de domínio, exceções e mapeador HTTP | Enviar valores inválidos e conferir status/mensagem/rollback | Parcial; tratamento global adicionado, validação de todos handlers pendente |
 | RNF-08 — Privacidade e política de respostas | ROO-02, 09 | CPF mascarado, QR assinado e anonimato em resultados | Conferir respostas de API e CSV para dados indevidos | Parcial; revisão completa de exposição ainda pendente |
 | RNF-09 — Usabilidade e feedback nos fluxos essenciais | ROO-09 | páginas PHP e telas JavaFX | Concluir cadastro, inscrição, check-in, avaliação e certificado | Parcial; aceitação visual/fluxos não repetida nesta rodada |
-| RNF-10 — Desempenho com 500 participantes e 100 atividades | ROO-04, 07, 09 | SQL em lote para frequências; otimizações de repositório | Carga de pelo menos 500 participantes/100 atividades e medições | Parcial; massa de desempenho e evidência de medição ausentes |
+| RNF-10 — Desempenho com 500 participantes e 100 atividades | ROO-04, 07, 09 | `performance_seed.sql` e `tools/carregar_dados_demo.ps1 -Modo performance`; consultas em lote | Carregar 500 participantes/100 atividades, medir fluxos e registrar latências | Parcial; massa de desempenho existe, mas execução e medições ainda faltam |
 | RNF-11 — Confiabilidade e prevenção de duplicidade | ROO-02, 07 | índices únicos, transações e validações de frequência | Repetir requisições e disputar vagas/marcações | Parcial; testes de concorrência pendentes |
-| RNF-12 — Testes centrais independentes da interface | ROO-12 | testes de período, valores, frequência, evento e adaptadores | Executar `mvn clean test` e perfil Desktop | Parcial; testes de serviço e cobertura requerida ainda faltam; não executados nesta rodada |
-| RNF-13 — Manutenibilidade e responsabilidades delimitadas | ROO-04, 07, 08, 09 | ports, serviços, VOs e remoção de adaptadores SQLite/InMemory de produção | Rever dependências, compilar e analisar duplicações | Parcial; consultas de presença/colaboradores foram extraídas parcialmente nesta rodada |
+| RNF-12 — Testes centrais independentes da interface | ROO-12 | testes de domínio, serviço de aplicação, signatários HMAC e adaptadores em `src/test/java` | Executar `mvn -q test` e `mvn -Pdesktop -q test-compile`; ampliar com testes de serviços e integração | Parcial; 41 testes e a compilação Desktop passaram; faltam outros testes de serviço, segurança de autorização, concorrência e integração previstos no roteiro |
+| RNF-13 — Manutenibilidade e responsabilidades delimitadas | ROO-04, 07, 08, 09 | ports, serviços, VOs, adaptadores PostgreSQL e consultas em lote | Rever dependências e duplicações | Parcial; a arquitetura está presente, mas ainda cabe ampliar testes de contratos e revisar todos os fluxos de erro |
 | RNF-14 — Observabilidade sem exposição de segredos | ROO-08, 11 | `ApiExceptionHandler`, SLF4J em falhas inesperadas | Provocar erro e consultar log/resposta HTTP | Parcial; vários handlers ainda usam captura própria sem log |
-| RNF-15 — Portabilidade e instruções em outro computador | ROO-09, 12 | README, Docker Compose, configuração `.env` | Seguir README em máquina limpa | Parcial; instruções de seed/performance ainda não existem |
+| RNF-15 — Portabilidade e instruções em outro computador | ROO-09, 12 | README, Docker Compose, `.env.example` e scripts de seed | Seguir README em máquina limpa, incluindo dados demo e carga de desempenho | Parcial; instruções existem, mas ainda não foram validadas em máquina limpa |
 
 ## Cenários ponta a ponta (CA)
 
@@ -104,7 +104,7 @@ O projeto foi analisado estaticamente nesta rodada. Não foram executados Maven,
 | CA-01 — Publicação | ROO-01, 02, 07, 09 | evento, atividades e pessoas pela API; visualização no site | Criar/publicar no Desktop e abrir a página pública | Código presente; demonstração cruzada pendente nesta rodada |
 | CA-02 — Inscrição | ROO-02, 04, 07, 09 | cadastro, inscrição no evento e confirmação | Inscrever participante pelo site e consultar no Desktop | Código presente; demonstração cruzada pendente nesta rodada |
 | CA-03 — Agenda | ROO-01, 02, 04, 09 | seleção, conflito e agenda cronológica | Selecionar atividades válidas e tentar conflito | Parcial; UI e backend precisam de evidência integrada |
-| CA-04 — Frequência QR | ROO-02, 05, 07, 09 | QR por atividade/inscrição, bearer, token e frequência | Ler token válido, expirado e duplicado | Parcial; fluxo exige atualização/reinício controlado da API para avaliar o código novo |
+| CA-04 — Frequência QR | ROO-02, 05, 07, 09 | QR temporário da atividade, token assinado, autenticação bearer e política de frequência | Participante autenticado lê QR válido, expirado e duplicado pelo site móvel | Parcial; fluxo ponta a ponta com câmera/celular e API local precisa de demonstração |
 | CA-05 — Frequência manual | ROO-02, 04, 07 | organizador registra/corrige, colaborador tem escopo restrito | Conferir autoria e tentar correção como colaborador | Código presente; histórico/auditoria precisa ser demonstrado |
 | CA-06 — Avaliação | ROO-02, 05, 07, 09 | elegibilidade, questionário, respostas e anonimato | Participante presente responde; inelegível recebe bloqueio | Código presente; teste integrado pendente nesta revisão |
 | CA-07 — Relatório | ROO-04, 07, 09 | consultas JSON e CSV de inscrições/frequências | Conferir relatório em tela e comparar com banco | Parcial; carga de dados e comparação independente pendentes |
@@ -116,23 +116,23 @@ O projeto foi analisado estaticamente nesta rodada. Não foram executados Maven,
 |---|---|---|---|
 | ROO-01 — Modelo de domínio | `Evento`, `Atividade`, `InscricaoEvento`, `Frequencia`, `Questao`, `Questionario` | `EventoTest`, cenários de domínio | Parcial; revisar anemias restantes |
 | ROO-02 — Encapsulamento | métodos de transição em `Evento`, `Atividade`, `Usuario`, `Questionario` e políticas | testes de invariantes de domínio | Parcial; ainda há mutações de estado que requerem revisão |
-| ROO-03 — Objetos de valor | `Email`, `Cpf`, `CargaHoraria`, `CodigoVerificacao`, `Periodo` | `ValueObjectsTest`, `PeriodoTest` | Implementado no código; testes não executados nesta revisão |
-| ROO-04 — Composição e colaboração | serviços dependem de ports; `PoliticaFrequencia` e critérios são compostos | revisar `Main` e serviços sem interface | Parcial; extração de presença ainda precisa concluir |
-| ROO-05 — Polimorfismo | `PoliticaFrequencia`, `PoliticaTipoQuestao`, critérios de certificado | `PoliticaFrequenciaTest` e testes de política de resposta | Parcial; estratégia de resposta precisa cobrir todos os formatos |
-| ROO-06 — Herança justificada | composição predomina; exceções herdam de tipos base | revisão de modelo | Implementado como escolha de composição; registrar justificativa no documento D-07 |
-| ROO-07 — Interfaces | ports `application/port/in` e `application/port/out` | substituir adaptador em testes/fakes | Implementado no código; compilar e validar contratos pendente |
-| ROO-08 — SOLID | dependência invertida em services e ports, políticas intercambiáveis | comparação antes/depois em D-08 | Parcial; revisar vazamentos e documentar evidência concreta |
-| ROO-09 — Arquitetura hexagonal | `domain`, `application`, adaptadores REST, JDBC, PDF, e-mail, Web e Desktop | análise de imports e fluxo de dados | Parcial; alguns controladores ainda contêm consultas/coordenação |
-| ROO-10 — Padrões de projeto | Strategy, Specification, Factory, Value Object e Ports & Adapters | apontar os usos reais e testes correspondentes | Parcial; evitar declarar aplicação de padrões sem uso comprovado |
-| ROO-11 — Exceções de domínio | `AcessoNegadoException`, `ConflitoNegocioException`, `RecursoNaoEncontradoException`, `ApiExceptionHandler` | testes de status HTTP 400/403/404/409 | Parcial; alguns controllers ainda mapeiam exceções localmente |
-| ROO-12 — Testes e refatoração | testes de domínio atuais e repositórios em memória em `src/test` | `mvn clean test`, perfil Desktop e duas comparações D-08 | Pendente para aceite: ampliar suíte e executar após finalizar as alterações |
+| ROO-03 — Objetos de valor | `Email`, `Cpf`, `CargaHoraria`, `CodigoVerificacao`, `Periodo` | `ValueObjectsTest`, `PeriodoTest` | Implementado no código; testes cobertos por `mvn -q test`, sem comprovar todos os casos da especificação |
+| ROO-04 — Composição e colaboração | serviços dependem de ports; `PoliticaFrequencia` e critérios são compostos | rever `Main`, serviços e adaptadores | Implementado no código; há teste de aplicação do cálculo do certificado, mas outros fluxos ainda precisam de cobertura |
+| ROO-05 — Polimorfismo | `PoliticaFrequencia`, `PoliticaTipoQuestao`, critérios de certificado | `PoliticaFrequenciaTest` e `QuestaoEPoliticaRespostaTest` | Implementado no código; ampliar cenários de cada formato e regra de borda |
+| ROO-06 — Herança justificada | composição predomina; exceções e políticas especializam tipos base/interfaces | revisão de modelo e justificativa em D-07 | Implementado: composição modela vínculos e papéis; herança fica em exceções e implementações polimórficas |
+| ROO-07 — Interfaces | ports `application/port/in` e `application/port/out`; fakes em `src/test` | substituir adaptadores por fakes nos testes | Implementado no código; os testes e compilação Desktop passaram |
+| ROO-08 — SOLID | dependência invertida em services e ports; políticas intercambiáveis | comparar as refatorações documentadas em D-08 | Implementado em parte substancial do núcleo; revisão de todos os endpoints e erros permanece necessária |
+| ROO-09 — Arquitetura hexagonal | `domain`, `application`, adaptadores REST, JDBC, PDF/e-mail, Web e Desktop | inspecionar imports de domínio e fluxo dos clientes pela API | Implementado no código; Web e Desktop usam API compartilhada, com demonstração integrada pendente |
+| ROO-10 — Padrões de projeto | Strategy, Specification, Factory, Value Object e Ports & Adapters; usos descritos em D-06/D-07 | apontar implementações e testes correspondentes | Implementado no código; cobertura dos testes de cada estratégia é parcial |
+| ROO-11 — Exceções de domínio | `AcessoNegadoException`, `ConflitoNegocioException`, `RecursoNaoEncontradoException`, `ApiExceptionHandler`; serviços distinguem ausência, conflito, validação e autorização | conferir respostas HTTP 400/403/404/409 | Implementado no código; falta automatizar os testes HTTP e revisar os mapeamentos locais de cada controller |
+| ROO-12 — Testes e refatoração | testes de domínio, serviços, signatários/adaptadores em `src/test`; comparações Antes/Depois em D-08 | `mvn -q test` e `mvn -Pdesktop -q test-compile` | Parcial; 41 testes em 12 suítes e compilação Desktop passaram; testes de outros serviços/integração e demonstração CA-01..CA-08 ainda faltam |
 
 ## Pendências de aceite
 
-1. Criar um seed repetível com credenciais exclusivamente demonstrativas e cenários CA-01 a CA-08, mais carga separada de 500 participantes e 100 atividades.
-2. Completar testes de serviço, segurança, concorrência, integração e perfil Desktop; executar os comandos de aceite em ambiente com PostgreSQL/JDK/Maven.
-3. Revisar e remover consultas N+1 restantes, principalmente listagem de presença e atividades válidas para colaboradores.
-4. Terminar a paridade de resultados de avaliação, auditoria de frequência, edição de pessoas da programação e gestão de questões no Desktop.
-5. Revisar respostas HTTP e logs de todos os controllers para que falhas inesperadas não sejam apresentadas como erro de entrada nem revelem SQL/segredos.
-6. Conferir no PDF a numeração da regra de fuso (RN-19/RN-20); a extração textual disponível nesta revisão associa a frase de fuso ao RN-19, enquanto o roteiro de trabalho da equipe cita RN-20.
-7. Executar `mvn clean test` e `mvn -Pdesktop test-compile` depois de concluir os pontos anteriores e registrar os resultados reais.
+1. Executar as migrações e `demo_seed.sql` em um PostgreSQL vazio; verificar as contas e cenários CA-01 a CA-08.
+2. Executar `performance_seed.sql` (500 participantes/100 atividades), medir consultas e registrar latências para RNF-10.
+3. Ampliar a suíte com mais testes de serviço, autorização, concorrência e integração; cálculo de frequência do certificado e signatários HMAC já têm testes unitários, mas a cobertura exigida no roteiro ainda não está completa.
+4. Demonstrar no ambiente real a paridade entre Web e Desktop, o fluxo de check-in por celular, os relatórios, a auditoria de frequência, avaliações e certificados.
+5. Rever respostas HTTP/logs em todos os handlers; `ApiExceptionHandler` centraliza falhas não capturadas, mas há controllers que ainda fazem mapeamento local.
+6. Conferir no PDF a numeração da regra de fuso (RN-19/RN-20); a extração textual disponível nesta revisão associa a frase de fuso ao RN-19, enquanto o roteiro da equipe cita RN-20.
+7. `mvn -q test` passou com 41 testes em 12 suítes; `mvn -Pdesktop -q test-compile` também passou. Falta executar `mvn clean test` em uma janela segura (sem API usando `target`) e registrar o resultado.

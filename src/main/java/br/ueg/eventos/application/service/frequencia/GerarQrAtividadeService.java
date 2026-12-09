@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.frequencia;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 import br.ueg.eventos.application.port.in.frequencia.GerarQrAtividadePort;
 import br.ueg.eventos.application.port.out.AtividadeRepositoryPort;
 import br.ueg.eventos.application.port.out.CheckinQrTokenSignerPort;
@@ -45,7 +47,7 @@ public final class GerarQrAtividadeService implements GerarQrAtividadePort {
             throw new RegraNegocioException("Informe uma atividade válida.");
         }
         var atividade = atividades.buscarPorId(idAtividade)
-                .orElseThrow(() -> new RegraNegocioException("Atividade não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Atividade não encontrada."));
         if (atividade.getTipoFrequencia() == null
                 || atividade.getTipoFrequencia() == TipoFrequenciaEnum.MANUAL) {
             throw new RegraNegocioException(
@@ -55,7 +57,7 @@ public final class GerarQrAtividadeService implements GerarQrAtividadePort {
             throw new RegraNegocioException("Esta atividade está configurada para validação por nome ou CPF.");
         }
         var evento = eventos.buscarPorId(atividade.getEventoId())
-                .orElseThrow(() -> new RegraNegocioException("Evento não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Evento não encontrado."));
         if (!evento.isPublicado() || evento.isDeletado()) {
             throw new RegraNegocioException("O QR só pode ser gerado para um evento publicado e ativo.");
         }

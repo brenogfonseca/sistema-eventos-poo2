@@ -1,6 +1,8 @@
 
 package br.ueg.eventos.application.service.inscricao;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 import br.ueg.eventos.application.port.in.inscricao.ListarInscricoesPorAtividadePort;
 import br.ueg.eventos.application.port.out.InscricaoRepositoryPort;
 import br.ueg.eventos.application.port.out.AtividadeRepositoryPort;
@@ -32,7 +34,7 @@ public class ListarInscricoesPorAtividadeService
         }
 
         atividadeRepository.buscarPorId(idAtividade)
-                .orElseThrow(() -> new RegraNegocioException(
+                .orElseThrow(() -> new RecursoNaoEncontradoException(
                         "Atividade não encontrada."
                 ));
 

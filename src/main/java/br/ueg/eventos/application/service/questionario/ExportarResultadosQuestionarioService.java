@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.questionario;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 import br.ueg.eventos.application.port.in.questionario.ExportarResultadosQuestionarioPort;
 import br.ueg.eventos.application.port.out.QuestionarioRepositoryPort;
 import br.ueg.eventos.application.port.out.QuestaoRepositoryPort;
@@ -36,7 +38,7 @@ public final class ExportarResultadosQuestionarioService implements ExportarResu
     @Override
     public String executar(Long idQuestionario) {
         var questionario = questionarios.buscarPorId(idQuestionario)
-                .orElseThrow(() -> new RegraNegocioException("Questionário não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Questionário não encontrado."));
         StringBuilder csv = new StringBuilder("\uFEFFquestionario,questao_id,questao,tipo,resposta,respondente,quantidade\r\n");
         Map<Integer, br.ueg.eventos.domain.model.Usuario> usuariosPorId = usuarios == null ? Map.of()
                 : usuarios.listarTodos().stream().collect(java.util.stream.Collectors.toMap(

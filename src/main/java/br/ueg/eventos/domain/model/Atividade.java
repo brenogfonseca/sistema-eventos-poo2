@@ -103,7 +103,7 @@ public class Atividade {
         if (nome == null || nome.trim().isEmpty()) {
             throw new RegraNegocioException("O nome da atividade é obrigatório.");
         }
-        this.nome = nome;
+        this.nome = nome.trim();
     }
 
     // Comportamento

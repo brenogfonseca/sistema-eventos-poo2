@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.frequencia;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 import br.ueg.eventos.application.port.in.frequencia.RegistrarFrequenciaPort;
 import br.ueg.eventos.application.port.in.frequencia.RegistrarPresencaManualPort;
 import br.ueg.eventos.application.port.in.frequencia.RegistrarFrequenciaPort.ComandoRegistrarFrequencia;
@@ -61,10 +63,10 @@ public class RegistrarPresencaManualService implements RegistrarPresencaManualPo
             throw new AcessoNegadoException("É necessário autenticar o organizador.");
         }
         InscricaoEvento inscricaoEvento = inscricaoEventoRepository.buscarPorId(idInscricaoEvento)
-                .orElseThrow(() -> new RegraNegocioException("Inscrição no evento não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Inscrição no evento não encontrada."));
         if (!inscricaoEvento.estaAtiva()) throw new RegraNegocioException("A inscrição no evento está cancelada.");
         Atividade atividade = atividadeRepository.buscarPorId(idAtividade)
-                .orElseThrow(() -> new RegraNegocioException("Atividade não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Atividade não encontrada."));
         if (!atividade.getEventoId().equals(inscricaoEvento.getIdEvento())) {
             throw new RegraNegocioException("A atividade não pertence ao evento informado.");
         }

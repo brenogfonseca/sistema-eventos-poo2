@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.questao;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 import br.ueg.eventos.application.port.in.questao.AtualizarQuestaoPort;
 import br.ueg.eventos.application.port.out.QuestaoRepositoryPort;
 import br.ueg.eventos.application.port.out.RespostaRepositoryPort;
@@ -27,7 +29,7 @@ public class AtualizarQuestaoService implements AtualizarQuestaoPort {
         Optional<Questao> questaoExistente = questaoRepository.buscarPorId(comando.id);
         
         if (questaoExistente.isEmpty()) {
-            throw new RegraNegocioException("Questão não encontrada para atualização.");
+            throw new RecursoNaoEncontradoException("Questão não encontrada para atualização.");
         }
 
         Questao questao = questaoExistente.get();

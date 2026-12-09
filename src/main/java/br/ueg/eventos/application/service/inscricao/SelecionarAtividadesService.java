@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.inscricao;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 import br.ueg.eventos.application.port.in.inscricao.SelecionarAtividadesPort;
 import br.ueg.eventos.application.port.out.AtividadeRepositoryPort;
 import br.ueg.eventos.application.port.out.EventoRepositoryPort;
@@ -43,7 +45,7 @@ public class SelecionarAtividadesService implements SelecionarAtividadesPort {
         }
         if (idsAtividades == null) throw new RegraNegocioException("A lista de atividades é obrigatória.");
         InscricaoEvento inscricaoEvento = inscricaoEventoRepository.buscarPorId(idInscricaoEvento)
-                .orElseThrow(() -> new RegraNegocioException("Inscrição no evento não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Inscrição no evento não encontrada."));
         if (!inscricaoEvento.getIdUsuario().equals(idUsuario)) {
             throw new RegraNegocioException("A inscrição no evento não pertence ao usuário informado.");
         }
@@ -51,7 +53,7 @@ public class SelecionarAtividadesService implements SelecionarAtividadesPort {
             throw new RegraNegocioException("A inscrição no evento está cancelada.");
         }
         Evento evento = eventoRepository.buscarPorId(inscricaoEvento.getIdEvento())
-                .orElseThrow(() -> new RegraNegocioException("Evento não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Evento não encontrado."));
         if (evento.getModoInscricao() == ModoInscricaoEvento.APENAS_EVENTO) {
             throw new RegraNegocioException("Este evento usa inscrição geral; a atividade será vinculada no primeiro check-in.");
         }
@@ -72,7 +74,7 @@ public class SelecionarAtividadesService implements SelecionarAtividadesPort {
         }
         for (Long idAtividade : idsAtividades) {
             Atividade atividade = atividadeRepository.buscarPorId(idAtividade)
-                    .orElseThrow(() -> new RegraNegocioException("Atividade " + idAtividade + " não encontrada."));
+                    .orElseThrow(() -> new RecursoNaoEncontradoException("Atividade " + idAtividade + " não encontrada."));
             if (!atividade.getEventoId().equals(inscricaoEvento.getIdEvento())) {
                 throw new RegraNegocioException("Todas as atividades selecionadas devem pertencer ao evento inscrito.");
             }
@@ -92,7 +94,7 @@ public class SelecionarAtividadesService implements SelecionarAtividadesPort {
         for (Inscricao existente : inscricoesAtivas.values()) {
             if (!unicas.contains(existente.getIdAtividade())) {
                 Atividade atividade = atividadeRepository.buscarPorId(existente.getIdAtividade())
-                        .orElseThrow(() -> new RegraNegocioException("Atividade escolhida não encontrada."));
+                        .orElseThrow(() -> new RecursoNaoEncontradoException("Atividade escolhida não encontrada."));
                 LocalDateTime inicio = atividade.getPeriodo().getInicio();
                 if (!evento.permiteCancelamentoInscricao(agora)) {
                     throw new RegraNegocioException("O prazo para cancelar atividades deste evento foi encerrado.");
@@ -123,7 +125,7 @@ public class SelecionarAtividadesService implements SelecionarAtividadesPort {
         for (Inscricao existente : inscricoesAtivas.values()) {
             if (!unicas.contains(existente.getIdAtividade())) {
                 Atividade atividade = atividadeRepository.buscarPorId(existente.getIdAtividade())
-                        .orElseThrow(() -> new RegraNegocioException("Atividade escolhida não encontrada."));
+                        .orElseThrow(() -> new RecursoNaoEncontradoException("Atividade escolhida não encontrada."));
                 existente.cancelar();
                 inscricaoRepository.salvar(existente);
                 atividadeRepository.liberarVaga(atividade.getId());

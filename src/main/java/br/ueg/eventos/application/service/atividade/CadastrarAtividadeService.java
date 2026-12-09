@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.atividade;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 import br.ueg.eventos.application.port.in.atividade.CadastrarAtividadePort;
 import br.ueg.eventos.application.port.out.AtividadeRepositoryPort;
 import br.ueg.eventos.application.port.out.EventoRepositoryPort;
@@ -39,7 +41,7 @@ public class CadastrarAtividadeService
 
         Evento evento = eventoRepository
                 .buscarPorId(atividade.getEventoId())
-                .orElseThrow(() -> new RegraNegocioException(
+                .orElseThrow(() -> new RecursoNaoEncontradoException(
                         "Evento não encontrado."));
 
         if (evento.isDeletado()) {
