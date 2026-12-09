@@ -47,7 +47,7 @@ public class Evento {
     public Evento(Long id, String titulo, String descricao, Periodo periodo, int capacidadeMaxima, 
                   boolean inscricoesAbertas, boolean deletado, boolean certificado, int frequenciaMinima) {
         this.id = id;
-        this.titulo = titulo;
+        setTitulo(titulo);
         this.descricao = descricao;
         this.periodo = periodo;
         this.capacidadeMaxima = capacidadeMaxima;
@@ -108,7 +108,7 @@ public class Evento {
         if (titulo == null || titulo.trim().isEmpty()) {
             throw new RegraNegocioException("O título do evento é obrigatório.");
         }
-        this.titulo = titulo;
+        this.titulo = titulo.trim();
     }
 
     private void setDescricao(String descricao) {

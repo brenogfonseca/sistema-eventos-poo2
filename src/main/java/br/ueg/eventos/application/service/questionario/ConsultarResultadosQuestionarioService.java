@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.questionario;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 import br.ueg.eventos.application.port.in.questionario.ConsultarResultadosQuestionarioPort;
 import br.ueg.eventos.application.port.out.QuestaoRepositoryPort;
 import br.ueg.eventos.application.port.out.QuestionarioRepositoryPort;
@@ -34,7 +36,7 @@ public final class ConsultarResultadosQuestionarioService implements ConsultarRe
 
     @Override public ResultadoQuestionario executar(Long idQuestionario) {
         var questionario = questionarios.buscarPorId(idQuestionario)
-                .orElseThrow(() -> new RegraNegocioException("Questionário não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Questionário não encontrado."));
         List<Questao> listaQuestoes = questoes.buscarPorIdQuestionario(idQuestionario);
         List<List<Resposta>> respostasPorQuestao = listaQuestoes.stream()
                 .map(q -> respostas.buscarPorIdQuestao(q.getId().longValue())).toList();
@@ -57,9 +59,9 @@ public final class ConsultarResultadosQuestionarioService implements ConsultarRe
 
     @Override public ResultadoQuestao executarPorQuestao(Long idQuestao) {
         Questao questao = questoes.buscarPorId(idQuestao)
-                .orElseThrow(() -> new RegraNegocioException("Questão não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Questão não encontrada."));
         var questionario = questionarios.buscarPorId(questao.getIdQuestionario().longValue())
-                .orElseThrow(() -> new RegraNegocioException("Questionário não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Questionário não encontrado."));
         List<Resposta> respostasQuestao = respostas.buscarPorIdQuestao(idQuestao);
         Map<Integer, Usuario> porId = questionario.isAnonimo() ? Map.of()
                 : usuarios.listarTodos().stream()
@@ -74,7 +76,7 @@ public final class ConsultarResultadosQuestionarioService implements ConsultarRe
         if (idQuestao == null || idQuestao <= 0 || idUsuario == null || idUsuario <= 0)
             throw new RegraNegocioException("Questão e usuário autenticado devem ser válidos.");
         questoes.buscarPorId(idQuestao)
-                .orElseThrow(() -> new RegraNegocioException("Questão não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Questão não encontrada."));
         return respostas.buscarPorIdQuestao(idQuestao).stream()
                 .filter(resposta -> resposta.getIdUsuario().equals(idUsuario)).findFirst();
     }

@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.pessoa;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 import br.ueg.eventos.application.port.in.pessoa.VincularPessoaProgramacaoPort;
 import br.ueg.eventos.application.port.out.AtividadeRepositoryPort;
 import br.ueg.eventos.application.port.out.EventoRepositoryPort;
@@ -40,7 +42,7 @@ public final class VincularPessoaProgramacaoService implements VincularPessoaPro
         }
         String papelNormalizado = normalizarPapel(papel);
         var atividade = atividades.buscarPorId(idAtividade)
-                .orElseThrow(() -> new RegraNegocioException("Atividade não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Atividade não encontrada."));
         exigirOrganizador(atividade.getEventoId(), idExecutor);
         return pessoas.vincular(idAtividade, pessoa, papelNormalizado);
     }
@@ -51,7 +53,7 @@ public final class VincularPessoaProgramacaoService implements VincularPessoaPro
         validarIdPessoa(idAtividade, idPessoa, pessoa);
         String papelNormalizado = normalizarPapel(papel);
         var atividade = atividades.buscarPorId(idAtividade)
-                .orElseThrow(() -> new RegraNegocioException("Atividade não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Atividade não encontrada."));
         exigirOrganizador(atividade.getEventoId(), idExecutor);
         return pessoas.atualizarVinculo(idAtividade, idPessoa, pessoa, papelNormalizado);
     }
@@ -61,7 +63,7 @@ public final class VincularPessoaProgramacaoService implements VincularPessoaPro
         if (idAtividade == null || idAtividade <= 0 || idPessoa == null || idPessoa <= 0)
             throw new RegraNegocioException("Atividade e pessoa devem ser válidas.");
         var atividade = atividades.buscarPorId(idAtividade)
-                .orElseThrow(() -> new RegraNegocioException("Atividade não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Atividade não encontrada."));
         exigirOrganizador(atividade.getEventoId(), idExecutor);
         pessoas.removerVinculo(idAtividade, idPessoa);
     }
@@ -91,11 +93,11 @@ public final class VincularPessoaProgramacaoService implements VincularPessoaPro
     public List<PessoaProgramacaoRepositoryPort.VinculoPessoa> listar(Long idAtividade) {
         if (idAtividade == null || idAtividade <= 0) throw new RegraNegocioException("Atividade inválida.");
         var atividade = atividades.buscarPorId(idAtividade)
-                .orElseThrow(() -> new RegraNegocioException("Atividade não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Atividade não encontrada."));
         var evento = eventos.buscarPorId(atividade.getEventoId())
-                .orElseThrow(() -> new RegraNegocioException("Atividade não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Atividade não encontrada."));
         if (evento.isDeletado()) {
-            throw new RegraNegocioException("Atividade não encontrada.");
+            throw new RecursoNaoEncontradoException("Atividade não encontrada.");
         }
         return pessoas.listarPorAtividade(idAtividade);
     }
@@ -104,9 +106,9 @@ public final class VincularPessoaProgramacaoService implements VincularPessoaPro
     public List<PessoaProgramacaoRepositoryPort.VinculoPessoa> listarPorEvento(Long idEvento) {
         if (idEvento == null || idEvento <= 0) throw new RegraNegocioException("Evento inválido.");
         var evento = eventos.buscarPorId(idEvento)
-                .orElseThrow(() -> new RegraNegocioException("Evento não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Evento não encontrado."));
         if (evento.isDeletado()) {
-            throw new RegraNegocioException("Evento não encontrado.");
+            throw new RecursoNaoEncontradoException("Evento não encontrado.");
         }
         return pessoas.listarPorEvento(idEvento);
     }

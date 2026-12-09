@@ -1,6 +1,8 @@
 
 package br.ueg.eventos.application.service.inscricao;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 import br.ueg.eventos.application.port.in.inscricao.BuscarInscricaoPorIdPort;
 import br.ueg.eventos.application.port.out.InscricaoRepositoryPort;
 import br.ueg.eventos.domain.exception.RegraNegocioException;
@@ -25,7 +27,7 @@ public class BuscarInscricaoPorIdService implements BuscarInscricaoPorIdPort {
         }
 
         return inscricaoRepository.buscarPorId(idInscricao)
-                .orElseThrow(() -> new RegraNegocioException(
+                .orElseThrow(() -> new RecursoNaoEncontradoException(
                         "Inscrição não encontrada."
                 ));
     }

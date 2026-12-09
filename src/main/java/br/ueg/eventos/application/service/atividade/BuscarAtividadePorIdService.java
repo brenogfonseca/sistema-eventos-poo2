@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.atividade;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 import br.ueg.eventos.application.port.in.atividade.BuscarAtividadePorIdPort;
 import br.ueg.eventos.application.port.out.AtividadeRepositoryPort;
 import br.ueg.eventos.application.port.out.EventoRepositoryPort;
@@ -27,11 +29,11 @@ public class BuscarAtividadePorIdService
         }
 
         Atividade atividade = atividadeRepository.buscarPorId(id)
-                .orElseThrow(() -> new RegraNegocioException("Atividade não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Atividade não encontrada."));
         var evento = eventoRepository.buscarPorId(atividade.getEventoId())
-                .orElseThrow(() -> new RegraNegocioException("Atividade não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Atividade não encontrada."));
         if (evento.isDeletado()) {
-            throw new RegraNegocioException("Atividade não encontrada.");
+            throw new RecursoNaoEncontradoException("Atividade não encontrada.");
         }
         return atividade;
     }

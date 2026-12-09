@@ -388,6 +388,20 @@ public final class DesktopApplication extends Application {
                     .append(nome).append("=").append(URLEncoder.encode(valor.trim(), StandardCharsets.UTF_8));
         });
         JsonNode resposta = api.get(caminho.toString(), session);
+        JsonNode pessoasResposta = api.get("/eventos/" + event.id() + "/pessoas-programacao", session);
+        Map<Long, List<String>> pessoasPorAtividade = new HashMap<>();
+        pessoasResposta.forEach(vinculo -> {
+            long idAtividade = vinculo.path("idAtividade").asLong(0);
+            JsonNode pessoa = vinculo.path("pessoa");
+            if (idAtividade <= 0) return;
+            String descricaoPessoa = pessoa.path("nome").asText("Pessoa") + " · "
+                    + vinculo.path("papel").asText("")
+                    + (pessoa.path("organizacao").asText().isBlank() ? ""
+                    : " · " + pessoa.path("organizacao").asText())
+                    + (pessoa.path("biografia").asText().isBlank() ? ""
+                    : " · " + pessoa.path("biografia").asText());
+            pessoasPorAtividade.computeIfAbsent(idAtividade, ignorado -> new ArrayList<>()).add(descricaoPessoa);
+        });
         box.getChildren().clear();
         checks.clear();
         dadosAtividades.clear();
@@ -449,8 +463,11 @@ public final class DesktopApplication extends Application {
             String detalhesAtividade = atividade.path("descricao").asText("")
                     + " · Tipo: " + atividade.path("tipo").asText("—")
                     + " · Categoria: " + atividade.path("categoria").asText("—")
+                    + " · Trilha: " + atividade.path("trilha").path("nome").asText("—")
                     + " · Vagas restantes: " + (atividade.path("controlaVagas").asBoolean()
                             ? atividade.path("vagas").asInt() : "ilimitadas");
+            List<String> pessoas = pessoasPorAtividade.getOrDefault(id, List.of());
+            if (!pessoas.isEmpty()) detalhesAtividade += " · Pessoas: " + String.join("; ", pessoas);
             Label desc = new Label(detalhesAtividade);
             desc.setWrapText(true);
             VBox row = new VBox(2, check, desc);
@@ -916,13 +933,14 @@ public final class DesktopApplication extends Application {
     }
 
     private void abrirAvaliacao(ActivityRow atividade, TextField titulo, CheckBox anonimo,
-                                CheckBox publicado, VBox gestao, VBox questoes, Label status,
+                                CheckBox publicado, CheckBox permiteEdicao, VBox gestao, VBox questoes, Label status,
                                 TextField enunciado, ComboBox<String> tipoQuestao, TextArea opcoes,
                                 TextField escalaMinima, TextField escalaMaxima) throws Exception {
         JsonNode questionario = api.get("/questionarios/atividade/" + atividade.id(), session);
         titulo.setText(questionario.path("titulo").asText(""));
         anonimo.setSelected(questionario.path("anonimo").asBoolean());
         publicado.setSelected(questionario.path("publicado").asBoolean());
+        permiteEdicao.setSelected(questionario.path("permiteEdicao").asBoolean());
         boolean podeEditar = gerenciaEventoPorAtividade(atividade);
         gestao.setVisible(podeEditar);
         gestao.setManaged(podeEditar);
@@ -935,36 +953,140 @@ public final class DesktopApplication extends Application {
             card.getChildren().add(new Label(questao.path("enunciado").asText()));
             if (podeEditar) {
                 card.getChildren().add(new Label("Tipo: " + questao.path("tipo").asText()));
+                TextField enunciadoEdicao = new TextField(questao.path("enunciado").asText());
+                ComboBox<String> tipoEdicao = new ComboBox<>(FXCollections.observableArrayList(
+                        "TEXTUAL", "ESCOLHA_UNICA", "ESCALA_NUMERICA"));
+                tipoEdicao.setValue(questao.path("tipo").asText("TEXTUAL"));
+                TextArea opcoesEdicao = new TextArea();
+                opcoesEdicao.setPromptText("Opções, uma por linha");
+                if (questao.path("opcoes").isArray()) {
+                    List<String> opcoesAtuais = new ArrayList<>();
+                    questao.path("opcoes").forEach(opcao -> opcoesAtuais.add(opcao.asText()));
+                    opcoesEdicao.setText(String.join(System.lineSeparator(), opcoesAtuais));
+                }
+                TextField minimoEdicao = new TextField(questao.path("escalaMinima").asText("1"));
+                minimoEdicao.setPromptText("Mínimo");
+                TextField maximoEdicao = new TextField(questao.path("escalaMaxima").asText("5"));
+                maximoEdicao.setPromptText("Máximo");
+                Runnable atualizarCampos = () -> {
+                    opcoesEdicao.setDisable(!"ESCOLHA_UNICA".equals(tipoEdicao.getValue()));
+                    minimoEdicao.setDisable(!"ESCALA_NUMERICA".equals(tipoEdicao.getValue()));
+                    maximoEdicao.setDisable(!"ESCALA_NUMERICA".equals(tipoEdicao.getValue()));
+                };
+                tipoEdicao.valueProperty().addListener((obs, antes, depois) -> atualizarCampos.run());
+                atualizarCampos.run();
+                Button salvarQuestao = new Button("Salvar questão");
+                salvarQuestao.setOnAction(e -> executar(status, () -> {
+                    String tipoNovo = tipoEdicao.getValue();
+                    Map<String, Object> dados = new HashMap<>();
+                    dados.put("enunciado", enunciadoEdicao.getText().trim());
+                    dados.put("tipo", tipoNovo);
+                    dados.put("opcoes", "ESCOLHA_UNICA".equals(tipoNovo)
+                            ? opcoesEdicao.getText().lines().map(String::trim).filter(v -> !v.isBlank()).toList()
+                            : List.of());
+                    dados.put("escalaMinima", "ESCALA_NUMERICA".equals(tipoNovo)
+                            ? Integer.parseInt(minimoEdicao.getText()) : null);
+                    dados.put("escalaMaxima", "ESCALA_NUMERICA".equals(tipoNovo)
+                            ? Integer.parseInt(maximoEdicao.getText()) : null);
+                    api.put("/questoes/" + questao.path("id").asLong(), dados, session);
+                    abrirAvaliacao(atividade, titulo, anonimo, publicado, permiteEdicao, gestao,
+                            questoes, status, enunciado, tipoQuestao, opcoes, escalaMinima, escalaMaxima);
+                    status.setText("Questão atualizada. A API impede alterações incompatíveis com respostas já registradas.");
+                }));
+                Button removerQuestao = new Button("Remover questão");
+                removerQuestao.setOnAction(e -> {
+                    Alert confirmacao = new Alert(Alert.AlertType.CONFIRMATION,
+                            "Remover esta questão? O servidor preserva as regras de histórico.",
+                            ButtonType.CANCEL, ButtonType.OK);
+                    confirmacao.showAndWait().filter(b -> b == ButtonType.OK).ifPresent(b -> executar(status, () -> {
+                        api.delete("/questoes/" + questao.path("id").asLong(), session);
+                        abrirAvaliacao(atividade, titulo, anonimo, publicado, permiteEdicao, gestao,
+                                questoes, status, enunciado, tipoQuestao, opcoes, escalaMinima, escalaMaxima);
+                        status.setText("Questão removida.");
+                    }));
+                });
+                card.getChildren().addAll(new Separator(), enunciadoEdicao, tipoEdicao, opcoesEdicao,
+                        new HBox(8, minimoEdicao, maximoEdicao), new HBox(8, salvarQuestao, removerQuestao));
             } else if (questionario.path("publicado").asBoolean()) {
+                card.getChildren().add(new Label(questionario.path("anonimo").asBoolean()
+                        ? "Avaliação anônima: o organizador verá respostas sem sua identificação."
+                        : "Avaliação identificada: sua resposta poderá ser associada à sua conta."));
+                JsonNode respostaAtual = api.get("/respostas/questao/" + questao.path("id").asLong() + "/minha", session);
+                boolean jaRespondeu = respostaAtual != null && respostaAtual.isObject()
+                        && respostaAtual.path("id").asLong(0) > 0;
                 Control campo;
                 String tipo = questao.path("tipo").asText();
                 if ("ESCOLHA_UNICA".equals(tipo)) {
                     ComboBox<String> escolhas = new ComboBox<>();
                     questao.path("opcoes").forEach(op -> escolhas.getItems().add(op.asText()));
+                    if (jaRespondeu) escolhas.setValue(respostaAtual.path("valor").asText());
                     campo = escolhas;
                 } else if ("ESCALA_NUMERICA".equals(tipo)) {
-                    campo = new Spinner<>(questao.path("escalaMinima").asInt(1),
+                    Spinner<Integer> escala = new Spinner<>(questao.path("escalaMinima").asInt(1),
                             questao.path("escalaMaxima").asInt(5), questao.path("escalaMinima").asInt(1));
+                    if (jaRespondeu) escala.getValueFactory().setValue(
+                            Integer.parseInt(respostaAtual.path("valor").asText()));
+                    campo = escala;
                 } else {
                     TextArea texto = new TextArea();
                     texto.setPrefRowCount(3);
+                    if (jaRespondeu) texto.setText(respostaAtual.path("valor").asText());
                     campo = texto;
                 }
-                Button enviar = new Button("Enviar resposta");
+                Button enviar = new Button(jaRespondeu ? "Atualizar resposta" : "Enviar resposta");
+                boolean podeAtualizar = !jaRespondeu || questionario.path("permiteEdicao").asBoolean();
+                campo.setDisable(!podeAtualizar);
+                enviar.setDisable(!podeAtualizar);
                 enviar.setOnAction(e -> executar(status, () -> {
                     String valor = campo instanceof ComboBox<?> combo ? String.valueOf(combo.getValue())
                             : campo instanceof Spinner<?> spinner ? String.valueOf(spinner.getValue())
                             : ((TextArea) campo).getText().trim();
                     if (valor.equals("null") || valor.isBlank()) throw new IllegalArgumentException("Preencha a resposta.");
-                    api.post("/respostas", Map.of("idQuestao", questao.path("id").asLong(), "valor", valor), session);
-                    status.setText("Resposta registrada.");
+                    if (jaRespondeu) {
+                        api.put("/respostas/" + respostaAtual.path("id").asLong(), Map.of("valor", valor), session);
+                    } else {
+                        api.post("/respostas", Map.of("idQuestao", questao.path("id").asLong(), "valor", valor), session);
+                    }
+                    status.setText(jaRespondeu ? "Resposta atualizada." : "Resposta registrada.");
                     enviar.setDisable(true);
                 }));
+                if (jaRespondeu && !podeAtualizar)
+                    card.getChildren().add(new Label("Resposta já registrada; o questionário não permite edição."));
                 card.getChildren().addAll(campo, enviar);
             }
             questoes.getChildren().add(card);
         }
         status.setText("Questionário carregado. A API valida inscrição, presença e publicação antes de aceitar cada resposta.");
+    }
+
+    private String formatarResultadosQuestionario(JsonNode resultado) {
+        StringBuilder texto = new StringBuilder();
+        texto.append(resultado.path("titulo").asText("Resultados da avaliação"))
+                .append(System.lineSeparator()).append("Respondentes: ")
+                .append(resultado.path("totalRespondentes").asLong())
+                .append(resultado.path("anonimo").asBoolean() ? " · anônimo" : " · identificado")
+                .append(System.lineSeparator()).append(System.lineSeparator());
+        resultado.path("questoes").forEach(questao -> {
+            JsonNode resumo = questao.path("resultado");
+            texto.append(questao.path("enunciado").asText("Questão"))
+                    .append(" (" ).append(resumo.path("totalRespostas").asLong()).append(" respostas)")
+                    .append(System.lineSeparator());
+            if (resumo.hasNonNull("media")) texto.append("Média: ").append(resumo.path("media").asDouble())
+                    .append(System.lineSeparator());
+            JsonNode distribuicao = resumo.path("distribuicao");
+            if (distribuicao.isObject()) distribuicao.fields().forEachRemaining(item -> texto.append("  ")
+                    .append(item.getKey()).append(": ").append(item.getValue().asLong())
+                    .append(System.lineSeparator()));
+            JsonNode comentarios = resumo.path("comentarios");
+            if (comentarios.isArray()) comentarios.forEach(comentario -> {
+                texto.append("  • ").append(comentario.path("texto").asText());
+                if (!comentario.path("autor").isMissingNode() && !comentario.path("autor").isNull())
+                    texto.append(" — ").append(comentario.path("autor").asText());
+                texto.append(System.lineSeparator());
+            });
+            texto.append(System.lineSeparator());
+        });
+        return texto.toString();
     }
 
     private boolean gerenciaEvento(EventRow evento) {
@@ -1819,7 +1941,9 @@ public final class DesktopApplication extends Application {
     private interface CheckedAction { void run() throws Exception; }
     private record EventRow(JsonNode data) {
         long id() { return data.path("id").asLong(); }
-        String label() { return data.path("titulo").asText("Evento") + " · " + data.path("inicio").asText(""); }
+        String label() { return data.path("titulo").asText("Evento") + " · " + data.path("inicio").asText("")
+                + " · " + data.path("status").asText("STATUS") + " · " + data.path("modalidade").asText("MODALIDADE")
+                + (data.path("inscricoesAbertas").asBoolean() ? " · inscrições abertas" : " · inscrições fechadas"); }
         @Override public String toString() { return label(); }
     }
     private record ActivityRow(JsonNode data) {

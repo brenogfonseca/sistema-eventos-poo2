@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.relatorio;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 import br.ueg.eventos.application.port.in.relatorio.ExportarRelatorioPort;
 import br.ueg.eventos.application.port.out.EventoRepositoryPort;
 import br.ueg.eventos.application.port.out.RelatorioRepositoryPort;
@@ -149,7 +151,7 @@ public final class ExportarRelatorioService implements ExportarRelatorioPort {
         if (idEvento == null || idEvento <= 0 || idExecutor == null || idExecutor <= 0) {
             throw new RegraNegocioException("Evento e usuário autenticado devem ser válidos.");
         }
-        eventos.buscarPorId(idEvento).orElseThrow(() -> new RegraNegocioException("Evento não encontrado."));
+        eventos.buscarPorId(idEvento).orElseThrow(() -> new RecursoNaoEncontradoException("Evento não encontrado."));
         var usuario = usuarios.buscarPorId(idExecutor)
                 .orElseThrow(() -> new AcessoNegadoException("Usuário autenticado não encontrado."));
         if (usuario.getPerfil() == Perfil.ADMINISTRADOR) return;

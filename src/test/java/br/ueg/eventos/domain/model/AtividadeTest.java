@@ -60,4 +60,14 @@ class AtividadeTest {
         assertEquals(5, atual.getCapacidadeTotal());
         assertEquals(2, atual.getVagas());
     }
+
+    @Test
+    void normalizaEspacosNasBordasDoNome() {
+        Atividade atividade = new Atividade("  Oficina  ", 10L, null,
+                LocalTime.of(9, 0), LocalTime.of(11, 0), LocalDate.of(2027, 5, 20),
+                false, 0, 0, "Oficina", TipoFrequenciaEnum.CHECKIN,
+                null, MetodoIdentificacaoCheckinEnum.QR);
+
+        assertEquals("Oficina", atividade.getNome());
+    }
 }

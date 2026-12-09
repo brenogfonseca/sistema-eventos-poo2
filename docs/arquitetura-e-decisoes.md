@@ -122,7 +122,7 @@ classDiagram
 
 ### D-05 — Check-in por QR e busca configurável
 
-**Decisão:** cada atividade escolhe `QR` ou busca por nome/CPF. O QR temporário da atividade é assinado, contém a referência da atividade e expira na janela de cinco minutos; o participante confirma a presença na página web. O leitor desktop também pode decodificar QR de imagem.
+**Decisão:** cada atividade escolhe `QR` ou busca por nome/CPF. O QR temporário da atividade é assinado, contém a referência da atividade e expira na janela de cinco minutos; o participante entra na conta, informa nome e e-mail cadastrados e confirma a própria presença na página web, que compara os dados à sessão antes de chamar a API. O leitor desktop também pode decodificar QR de imagem.
 
 **Alternativas consideradas:** CPF completo no QR ou token sem expiração. Foram descartadas para não expor dados pessoais e limitar reutilização de captura antiga. O QR pessoal da inscrição do evento permanece disponível para o leitor legado.
 
@@ -136,22 +136,26 @@ classDiagram
 
 **Impacto:** cada política é testável isoladamente e novas variantes podem ser incluídas com baixo acoplamento. É necessário manter as implementações e migrações alinhadas com os enums persistidos.
 
-### D-07 — Certificação e cálculo de carga horária
+### D-07 — Certificação, especificações e padrões de projeto
 
-**Decisão:** o certificado é por evento. A elegibilidade pode exigir percentual da carga horária máxima ou mínimo fixo de horas; a carga impressa pode ser fixa ou dinâmica. Trechos simultâneos contam uma vez na carga máxima, e horários diferentes são somados. O participante recebe crédito nos trechos cobertos por atividades escolhidas e validadas.
+**Decisão:** o certificado é por evento. `CriterioElegibilidadeCertificado` usa Strategy/Specification (`ElegibilidadePercentual` ou `ElegibilidadeHorasMinimas`) para decidir a emissão e devolver o motivo quando a pessoa não alcança o critério. `PoliticaCargaHoraria` escolhe entre carga dinâmica e fixa. Trechos simultâneos contam uma vez na carga máxima; períodos distintos se somam; a carga individual só inclui períodos de atividades com presença validada.
 
-**Alternativas consideradas:** contar cada atividade simultânea em duplicidade ou tratar atividade não escolhida como presença. Foram descartadas para respeitar o teto real do evento e evitar crédito sem validação.
+**Padrões aplicados:** Strategy substitui ramificações por regras intercambiáveis em frequência, tipo de questão, elegibilidade e carga horária. Factories (`PoliticaFrequenciaFactory`, `PoliticaTipoQuestaoFactory` e `PoliticasCertificado`) selecionam a implementação pelo valor persistido. Value Objects (`Periodo`, `Email`, `Cpf`, `CargaHoraria` e `CodigoVerificacao`) concentram validação e representação. Ports & Adapters mantém os casos de uso independentes de HTTP, JDBC, PHP e JavaFX.
 
-**Impacto:** separar Strategy para critério e carga horária mantém `Evento` e `CalcularFrequenciaCertificadoService` menores. A regra exige que alterações históricas de frequência tenham autoria e horário preservados.
+**Alternativas consideradas:** contar cada atividade simultânea em duplicidade, dar presença em atividade não validada, ou implementar elegibilidade e carga por `if/else` espalhados nos serviços. Foram descartadas para respeitar o teto real do evento e manter cada política testável de forma isolada.
+
+**Herança (ROO-06):** o modelo de negócio usa composição para papéis e políticas porque participante, organizador e colaborador são permissões/vínculos de uma mesma conta, não subtipos com estado próprio. A herança fica restrita às exceções (`AcessoNegadoException`, `ConflitoNegocioException` e `RecursoNaoEncontradoException` especializam a hierarquia de exceções de domínio/Java) e às implementações de interfaces polimórficas; não foi criada uma hierarquia de entidades apenas para reaproveitar campos.
+
+**Impacto:** políticas e especificações podem ser testadas/trocadas sem alterar os clientes. A emissão é registrada como histórico imutável; atualizações posteriores das regras não devem reescrever o certificado já emitido.
 
 ### D-08 — Testes, demonstração e refatoração
 
-**Estratégia de testes:** testes unitários de domínio e serviços sem interface; testes de infraestrutura para token, repositório e endpoints; verificação de escala de pelo menos 500 participantes e 100 atividades. O comando de aceitação é `mvn clean test`; o perfil desktop também precisa compilar. Os testes desta alteração ainda precisam ser executados em ambiente local.
+**Estratégia de testes:** testes unitários de domínio sem interface; testes de infraestrutura para senha, PDF e assinatura HMAC; teste de aplicação para cálculo da frequência do certificado. Em 08/12/2026, `mvn test` terminou com código 0 (41 testes em 12 suítes) e `mvn -Pdesktop test-compile` terminou com código 0. `mvn clean test` não foi executado nesta rodada para não limpar os artefatos que podem estar sendo usados pela API aberta; não houve demonstração ponta a ponta nem carga PostgreSQL nesta validação.
 
-**Dados de demonstração:** a execução local deve usar contas de demonstração e cenários reproduzíveis para eventos publicados/encerrados, vagas, métodos de presença e elegibilidade. Um seed reproduzível ainda deve ser incluído antes de declarar este item concluído.
+**Dados de demonstração:** `src/main/resources/db/seed/demo_seed.sql` cria contas e cenários CA-01 a CA-08; `performance_seed.sql` prepara 500 participantes e 100 atividades. `tools/carregar_dados_demo.ps1` e o README documentam as cargas. A execução das cargas e a medição de latência ainda precisam ser realizadas em PostgreSQL local.
 
 **Refatoração 1 — presença:** antes, validação de check-in e correções era repetida em adaptadores; depois, `PoliticaFrequencia` concentra cada regra e mantém a auditoria separada do controller.
 
 **Refatoração 2 — períodos e dados pessoais:** antes, horários, CPF e e-mail eram strings/validações locais; depois, `Periodo`, `Cpf` e `Email` normalizam e validam os valores no domínio, enquanto controllers apenas traduzem transporte.
 
-**Impacto:** os testes não precisam subir Javalin nem conectar ao PostgreSQL para cobrir regras puras. O seed e a execução da suíte continuam necessários para comprovar os critérios de aceitação.
+**Impacto:** regras puras não exigem Javalin nem PostgreSQL. Seeds repetíveis facilitam demonstrações entre Web e Desktop; os testes unitários e a compilação Desktop passaram, mas os resultados de integração com PostgreSQL, fluxos de navegador e desempenho ainda precisam ser anexados como evidência após execução no ambiente local.

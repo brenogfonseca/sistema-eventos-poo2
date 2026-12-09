@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.evento;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 import br.ueg.eventos.application.port.in.evento.GerenciarOrganizadoresEventoPort;
 import br.ueg.eventos.application.port.out.EventoRepositoryPort;
 import br.ueg.eventos.application.port.out.UsuarioRepositoryPort;
@@ -41,7 +43,7 @@ public final class GerenciarOrganizadoresEventoService implements GerenciarOrgan
         exigirEquipe(idEvento, idExecutor, true);
         if (email == null || email.isBlank()) throw new RegraNegocioException("Informe o e-mail do co-organizador.");
         Usuario alvo = usuarios.buscarPorEmail(email.trim())
-                .orElseThrow(() -> new RegraNegocioException("Não existe usuário cadastrado com esse e-mail."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Não existe usuário cadastrado com esse e-mail."));
         int eventoId = Math.toIntExact(idEvento);
         if (vinculos.buscarPorUsuarioEEvento(alvo.getId(), eventoId).isPresent())
             throw new ConflitoNegocioException("Esse usuário já está vinculado como organizador do evento.");
@@ -62,7 +64,7 @@ public final class GerenciarOrganizadoresEventoService implements GerenciarOrgan
 
     private void exigirEvento(Long idEvento) {
         if (idEvento == null || idEvento <= 0 || eventos.buscarPorId(idEvento).isEmpty())
-            throw new RegraNegocioException("Evento não encontrado.");
+            throw new RecursoNaoEncontradoException("Evento não encontrado.");
     }
 
     private void exigirEquipe(Long idEvento, Integer idExecutor, boolean somenteCriador) {

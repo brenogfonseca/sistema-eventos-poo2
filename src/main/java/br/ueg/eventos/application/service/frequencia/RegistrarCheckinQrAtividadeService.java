@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.frequencia;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 import br.ueg.eventos.application.port.in.frequencia.RegistrarCheckinQrAtividadePort;
 import br.ueg.eventos.application.port.in.frequencia.RegistrarFrequenciaPort;
 import br.ueg.eventos.application.port.out.*;
@@ -35,13 +37,13 @@ public final class RegistrarCheckinQrAtividadeService implements RegistrarChecki
         var dados = tokens.validar(token);
         if (!"ATIVIDADE".equals(dados.getEscopo())) throw new RegraNegocioException("Este QR não pertence a uma atividade.");
         Atividade atividade = atividades.buscarPorId(dados.getIdInscricaoEvento())
-                .orElseThrow(() -> new RegraNegocioException("Atividade não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Atividade não encontrada."));
         if (idUsuarioAutenticado == null || idUsuarioAutenticado <= 0)
             throw new RegraNegocioException("Entre na sua conta para confirmar a presença.");
         Usuario usuario = usuarios.buscarPorId(idUsuarioAutenticado)
                 .orElseThrow(() -> new RegraNegocioException("A conta autenticada não foi encontrada."));
         Evento evento = eventos.buscarPorId(atividade.getEventoId())
-                .orElseThrow(() -> new RegraNegocioException("Evento não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Evento não encontrado."));
         if (!evento.isPublicado() || evento.isDeletado())
             throw new RegraNegocioException("O check-in está disponível somente para eventos publicados e ativos.");
         if (atividade.getMetodoIdentificacaoCheckin() != MetodoIdentificacaoCheckinEnum.QR)

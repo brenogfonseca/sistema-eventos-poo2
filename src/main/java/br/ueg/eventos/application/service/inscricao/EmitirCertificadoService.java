@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.inscricao;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 import br.ueg.eventos.application.port.in.inscricao.CalcularFrequenciaCertificadoPort;
 import br.ueg.eventos.application.port.in.inscricao.EmitirCertificadoPort;
 import br.ueg.eventos.application.port.out.CertificadoPdfGeneratorPort;
@@ -61,19 +63,19 @@ public final class EmitirCertificadoService implements EmitirCertificadoPort {
             throw new RegraNegocioException("Inscrição e participante devem ser válidos.");
         }
         InscricaoEvento inscricao = inscricoes.buscarPorId(idInscricaoEvento)
-                .orElseThrow(() -> new RegraNegocioException("Inscrição no evento não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Inscrição no evento não encontrada."));
         if (!inscricao.getIdUsuario().equals(idUsuario)) {
             throw new AcessoNegadoException("O certificado só pode ser emitido para a conta inscrita.");
         }
         if (!inscricao.estaAtiva()) throw new RegraNegocioException("A inscrição no evento está cancelada.");
         Evento evento = eventos.buscarPorId(inscricao.getIdEvento())
-                .orElseThrow(() -> new RegraNegocioException("Evento não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Evento não encontrado."));
         ZoneId zona = ZoneId.of(evento.getFusoHorario());
         if (clock.instant().isBefore(evento.getPeriodo().getFim().atZone(zona).toInstant())) {
             throw new RegraNegocioException("O certificado será liberado depois do encerramento do evento.");
         }
         Usuario participante = usuarios.buscarPorId(Math.toIntExact(idUsuario))
-                .orElseThrow(() -> new RegraNegocioException("Participante não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Participante não encontrado."));
         String nomeArquivo = "certificado-evento-" + evento.getId() + "-usuario-" + idUsuario + ".pdf";
         var anterior = certificados.buscarPorParticipante(evento.getId(), idUsuario);
         String resumoFrequencia;

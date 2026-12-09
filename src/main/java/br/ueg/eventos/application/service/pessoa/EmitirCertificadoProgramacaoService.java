@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.pessoa;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 import br.ueg.eventos.application.port.in.pessoa.EmitirCertificadoProgramacaoPort;
 import br.ueg.eventos.application.port.out.AtividadeRepositoryPort;
 import br.ueg.eventos.application.port.out.CertificadoPdfGeneratorPort;
@@ -60,7 +62,7 @@ public final class EmitirCertificadoProgramacaoService implements EmitirCertific
 
         Evento evento = eventos.buscarPorId(idEvento)
                 .filter(item -> !item.isDeletado())
-                .orElseThrow(() -> new RegraNegocioException("Evento não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Evento não encontrado."));
         if (!evento.isCertificado()) {
             throw new RegraNegocioException("A emissão de certificados está desabilitada para este evento.");
         }
@@ -90,7 +92,7 @@ public final class EmitirCertificadoProgramacaoService implements EmitirCertific
             long cargaHoraria = 0;
             for (Long idAtividade : idsAtividades) {
                 Atividade atividade = atividades.buscarPorId(idAtividade)
-                        .orElseThrow(() -> new RegraNegocioException("Atividade da programação não encontrada."));
+                        .orElseThrow(() -> new RecursoNaoEncontradoException("Atividade da programação não encontrada."));
                 cargaHoraria += atividade.getPeriodo().duracaoEmMinutos();
             }
             if (cargaHoraria <= 0 || cargaHoraria > Integer.MAX_VALUE) {

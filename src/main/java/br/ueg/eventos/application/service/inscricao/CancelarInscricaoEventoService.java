@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.inscricao;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 import br.ueg.eventos.application.port.in.inscricao.CancelarInscricaoEventoPort;
 import br.ueg.eventos.application.port.out.AtividadeRepositoryPort;
 import br.ueg.eventos.application.port.out.EventoRepositoryPort;
@@ -31,13 +33,13 @@ public class CancelarInscricaoEventoService implements CancelarInscricaoEventoPo
     @Override
     public void executar(Long idInscricaoEvento, Long idUsuario) {
         InscricaoEvento inscricaoEvento = inscricaoEventoRepository.buscarPorId(idInscricaoEvento)
-                .orElseThrow(() -> new RegraNegocioException("Inscrição no evento não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Inscrição no evento não encontrada."));
         if (idUsuario == null || !idUsuario.equals(inscricaoEvento.getIdUsuario())) {
             throw new AcessoNegadoException("Só é permitido cancelar a própria inscrição.");
         }
         if (!inscricaoEvento.estaAtiva()) throw new RegraNegocioException("A inscrição no evento já está cancelada.");
         var evento = eventoRepository.buscarPorId(inscricaoEvento.getIdEvento())
-                .orElseThrow(() -> new RegraNegocioException("Evento não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Evento não encontrado."));
         if (!evento.permiteCancelamentoInscricao(LocalDateTime.now(java.time.ZoneId.of(evento.getFusoHorario())))) {
             throw new RegraNegocioException("O prazo para cancelar esta inscrição já terminou.");
         }
@@ -45,7 +47,7 @@ public class CancelarInscricaoEventoService implements CancelarInscricaoEventoPo
         for (Inscricao inscricaoAtividade : inscricaoRepository.listarPorInscricaoEvento(idInscricaoEvento)) {
             if (!inscricaoAtividade.estaAtiva()) continue;
             Atividade atividade = atividadeRepository.buscarPorId(inscricaoAtividade.getIdAtividade())
-                    .orElseThrow(() -> new RegraNegocioException("Atividade escolhida não encontrada."));
+                    .orElseThrow(() -> new RecursoNaoEncontradoException("Atividade escolhida não encontrada."));
             inscricaoAtividade.cancelar();
             inscricaoRepository.salvar(inscricaoAtividade);
             atividadeRepository.liberarVaga(atividade.getId());

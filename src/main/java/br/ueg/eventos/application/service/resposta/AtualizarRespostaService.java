@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.resposta;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 import br.ueg.eventos.application.port.in.resposta.AtualizarRespostaPort;
 import br.ueg.eventos.application.port.out.RespostaRepositoryPort;
 import br.ueg.eventos.application.port.out.QuestaoRepositoryPort;
@@ -33,7 +35,7 @@ public class AtualizarRespostaService implements AtualizarRespostaPort {
         Optional<Resposta> respostaExistente = respostaRepository.buscarPorId(comando.id);
         
         if (respostaExistente.isEmpty()) {
-            throw new RegraNegocioException("Resposta não encontrada para atualização.");
+            throw new RecursoNaoEncontradoException("Resposta não encontrada para atualização.");
         }
 
         Resposta resposta = respostaExistente.get();
@@ -43,9 +45,9 @@ public class AtualizarRespostaService implements AtualizarRespostaPort {
         if (questoes == null || questionarios == null)
             throw new IllegalStateException("A política de edição de respostas não está configurada.");
         Questao questao = questoes.buscarPorId(resposta.getIdQuestao().longValue())
-                .orElseThrow(() -> new RegraNegocioException("Questão não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Questão não encontrada."));
         var questionario = questionarios.buscarPorId(questao.getIdQuestionario().longValue())
-                .orElseThrow(() -> new RegraNegocioException("Questionário não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Questionário não encontrado."));
         if (!questionario.isPublicado())
             throw new RegraNegocioException("Não é possível editar respostas de um questionário não publicado.");
         if (!questionario.isPermiteEdicao())

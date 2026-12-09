@@ -1,5 +1,7 @@
 package br.ueg.eventos.application.service.evento;
 
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
+
 
 import br.ueg.eventos.domain.exception.AcessoNegadoException;
 import br.ueg.eventos.application.port.in.evento.ExcluirEventoPort;
@@ -46,7 +48,7 @@ public class ExcluirEventoService implements ExcluirEventoPort {
 
         // Busca o evento alvo
         Evento evento = eventoRepository.buscarPorId(comando.idEvento)
-                .orElseThrow(() -> new RegraNegocioException("Evento não encontrado com o ID: " + comando.idEvento));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Evento não encontrado com o ID: " + comando.idEvento));
 
         if (evento.isDeletado()) {
             throw new RegraNegocioException("O evento já está excluído.");
