@@ -26,4 +26,14 @@ public interface InscricaoEventoRepositoryPort {
         }
         return salvar(new InscricaoEvento(idEvento, idUsuario));
     }
+
+    /**
+     * Cria ou reativa uma inscrição usando a capacidade real do evento e aplicando-a
+     * somente quando o organizador habilitou o controle de vagas.
+     */
+    default InscricaoEvento inscreverSeDisponivel(Long idEvento, Long idUsuario,
+                                                   int capacidade, boolean controlaVagas) {
+        return inscreverSeDisponivel(idEvento, idUsuario,
+                controlaVagas ? capacidade : Integer.MAX_VALUE);
+    }
 }

@@ -6,6 +6,7 @@ import br.ueg.eventos.application.port.in.frequencia.RegistrarPresencaManualPort
 import br.ueg.eventos.application.port.out.InscricaoRepositoryPort;
 import br.ueg.eventos.domain.exception.AcessoNegadoException;
 import br.ueg.eventos.domain.exception.RegraNegocioException;
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
 import br.ueg.eventos.domain.model.Frequencia;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
@@ -76,7 +77,7 @@ public class FrequenciaController {
 
     private void autorizarConsulta(Context ctx, Long idInscricao) {
         var inscricao = inscricoes.buscarPorId(idInscricao)
-                .orElseThrow(() -> new RegraNegocioException("Inscrição não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Inscrição não encontrada."));
         int executor = autorizacao.usuarioAutenticado(ctx);
         if (!inscricao.getIdUsuario().equals((long) executor) && !autorizacao.ehAdministrador(ctx)) {
             autorizacao.exigirGerenciadorDaAtividade(ctx, inscricao.getIdAtividade());

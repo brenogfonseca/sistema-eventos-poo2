@@ -150,7 +150,7 @@ classDiagram
 
 ### D-08 — Testes, demonstração e refatoração
 
-**Estratégia de testes:** testes unitários de domínio sem interface; testes de infraestrutura para senha, PDF e assinatura HMAC; teste de aplicação para cálculo da frequência do certificado. Em 08/12/2026, `mvn test` terminou com código 0 (41 testes em 12 suítes) e `mvn -Pdesktop test-compile` terminou com código 0. `mvn clean test` não foi executado nesta rodada para não limpar os artefatos que podem estar sendo usados pela API aberta; não houve demonstração ponta a ponta nem carga PostgreSQL nesta validação.
+**Estratégia de testes:** testes unitários de domínio, serviços de aplicação, adaptadores em memória e infraestrutura (senha, PDF e assinatura HMAC), sem depender da interface. A última execução completa confirmada, em 08/12/2026, `mvn -o -Dmaven.repo.local=target/codex-maven-repository test`, terminou com código 0: **107 testes em 28 suítes**, sem falhas, erros ou testes ignorados. Depois dessa execução foram corrigidas duas verificações de capacidade de evento e adicionados três casos de regressão; eles ainda aguardam reexecução, pois Maven não está disponível no terminal desta sessão. A compilação do perfil Desktop (`mvn -Pdesktop test-compile`) havia terminado com código 0 antes dessas alterações. A execução usou uma cópia local do cache Maven e não limpou `target`, para preservar os artefatos usados pela API aberta. Não houve demonstração ponta a ponta nem carga PostgreSQL nesta validação.
 
 **Dados de demonstração:** `src/main/resources/db/seed/demo_seed.sql` cria contas e cenários CA-01 a CA-08; `performance_seed.sql` prepara 500 participantes e 100 atividades. `tools/carregar_dados_demo.ps1` e o README documentam as cargas. A execução das cargas e a medição de latência ainda precisam ser realizadas em PostgreSQL local.
 
@@ -158,4 +158,4 @@ classDiagram
 
 **Refatoração 2 — períodos e dados pessoais:** antes, horários, CPF e e-mail eram strings/validações locais; depois, `Periodo`, `Cpf` e `Email` normalizam e validam os valores no domínio, enquanto controllers apenas traduzem transporte.
 
-**Impacto:** regras puras não exigem Javalin nem PostgreSQL. Seeds repetíveis facilitam demonstrações entre Web e Desktop; os testes unitários e a compilação Desktop passaram, mas os resultados de integração com PostgreSQL, fluxos de navegador e desempenho ainda precisam ser anexados como evidência após execução no ambiente local.
+**Impacto:** regras puras não exigem Javalin nem PostgreSQL. Os testes atuais cobrem serviços de inscrição, agenda, presença, certificados, avaliação e relatórios com repositórios em memória; também há casos de volume em memória para relatórios. Isso não comprova transações concorrentes reais, integração das migrações/seeds com PostgreSQL, fluxos completos de navegador/celular nem latências de consulta em banco. Esses resultados ainda precisam ser anexados após execução no ambiente local.

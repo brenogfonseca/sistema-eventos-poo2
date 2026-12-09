@@ -44,7 +44,7 @@ public class InscreverNoEventoService implements InscreverNoEventoPort {
         if (!evento.podeReceberInscricoes(agora))
             throw new RegraNegocioException("O evento não está aceitando inscrições neste momento.");
 
-        int capacidade = evento.isControlaVagasEvento() ? evento.getCapacidadeMaxima() : Integer.MAX_VALUE;
-        return inscricaoRepository.inscreverSeDisponivel(idEvento, idUsuario, capacidade);
+        return inscricaoRepository.inscreverSeDisponivel(idEvento, idUsuario,
+                evento.getCapacidadeMaxima(), evento.isControlaVagasEvento());
     }
 }

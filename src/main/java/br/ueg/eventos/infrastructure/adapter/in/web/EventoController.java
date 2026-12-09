@@ -12,6 +12,7 @@ import br.ueg.eventos.application.port.in.evento.ListarEventosPort;
 import br.ueg.eventos.application.port.in.evento.GerenciarOrganizadoresEventoPort;
 import br.ueg.eventos.application.port.out.UsuarioRepositoryPort;
 import br.ueg.eventos.domain.exception.RegraNegocioException;
+import br.ueg.eventos.domain.exception.RecursoNaoEncontradoException;
 import br.ueg.eventos.domain.exception.AcessoNegadoException;
 import br.ueg.eventos.domain.exception.ConflitoNegocioException;
 import br.ueg.eventos.domain.model.Evento;
@@ -186,7 +187,7 @@ public class EventoController {
         try {
             Long id = Long.parseLong(ctx.pathParam("id"));
             Evento evento = buscarEventoPorIdPort.executar(id)
-                    .orElseThrow(() -> new RegraNegocioException("Evento não encontrado com o ID: " + id));
+                    .orElseThrow(() -> new RecursoNaoEncontradoException("Evento não encontrado com o ID: " + id));
 
             List<Integer> organizadores = new ArrayList<>();
             if (buscarVinculoOrganizadorPort != null) {
